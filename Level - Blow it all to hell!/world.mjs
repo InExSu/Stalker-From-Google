@@ -178,24 +178,29 @@ export function makeWorld(canvas){
   }
  }
  const wood=P('#5b5443','rust',.7,.07,.00);
- for(let i=0;i<54;i++){const x=(rand()>.5?1:-1)*(10+rand()*43),z=rand()*114-45;tree(x,z,4.7+rand()*8);}
+ for(let i=0;i<54;i++){const x=(rand()>.5?1:-1)*(10+rand()*43),z=rand()*114-45;tree((x<0&&x>-14&&z>-.5&&z<9.5)?-14.2:(x>0&&x<14&&z>-9.4&&z<.4)?14.2:x,z,4.7+rand()*8);}
  for(let i=0;i<1050;i++){const sign=rand()>.5?1:-1,z=rand()*92-43,x=sign*(7.9+Math.pow(rand(),1.7)*24);const h=.23+rand()*.89;
   flora.grass.push([x,h/2,z,.33+rand()*.85,h]);if(i%8===0){const bh=.7+rand()*1.4;flora.bush.push([x,bh/2,z,bh*1.35,bh]);}}
  for(let z=12;z<33;z+=.45)for(const sg of [-1,1])if(rand()>.15){const x=sg*(6.65+rand()*.75),h=.14+rand()*.47;flora.grass.push([x,h/2,z,.21+rand()*.52,h]);}
  for(let z=-10;z<11;z+=.7)if(rand()>.45){const h=.16+rand()*.34;flora.grass.push([-6.75-rand()*.51,h/2,z,.4,h]);}
  function installPlants(){
-  for(const [kind,plants] of Object.entries(flora)){
+  for(const [kind,rawPlants] of Object.entries(flora)){const keep=([x,y,z,sx,sy])=>!inAnnex(x,z,kind==='crown'?Math.max(sx,sy)*.42:.45),plants=rawPlants.filter(keep);
    const map=plantMap(kind),m=new T.MeshLambertMaterial({map,side:T.DoubleSide,alphaTest:.37});
    m.onBeforeCompile=shader=>{shader.uniforms.uWind=wind;shader.vertexShader='uniform float uWind;\n'+shader.vertexShader.replace('#include <begin_vertex>',[
     '#include <begin_vertex>','vec3 root=instanceMatrix[3].xyz;',
     'float gust=sin(root.x*.39+root.z*.26+uWind*1.3)+.25*sin(4.*uWind+root.z);',
     'transformed.x+=.095*uv.y*uv.y*gust;','transformed.z+=.029*uv.y*sin(3.*uWind+root.x);'].join('\n'));};
    const inst=new T.InstancedMesh(new T.PlaneGeometry(1,1,1,3),m,plants.length*2);
-   plants.forEach(([x,y,z,sx,sy],i)=>{dummy.position.set(x,y,z);dummy.scale.set(sx,sy,1);for(let j=0;j<2;j++){dummy.rotation.set(kind==='crown'?(j?-.45:.2):0,i*1.48+j*1.57,0);dummy.updateMatrix();inst.setMatrixAt(i*2+j,dummy.matrix);inst.setColorAt(i*2+j,new T.Color().setScalar(.65+rand()*.31));}});
+   let out=0;rawPlants.forEach((v,i)=>{const [x,y,z,sx,sy]=v,show=keep(v);dummy.position.set(x,y,z);dummy.scale.set(sx,sy,1);for(let j=0;j<2;j++){const color=.65+rand()*.31;if(!show)continue;dummy.rotation.set(kind==='crown'?(j?-.45:.2):0,i*1.48+j*1.57,0);dummy.updateMatrix();inst.setMatrixAt(out,dummy.matrix);inst.setColorAt(out++,new T.Color().setScalar(color));}});
    inst.receiveShadow=true;scene.add(inst);
   }
  }
- for(let z=-27;z<35;z+=2.5){for(const x of [-8,8]){box(scene,green,x,.85,z,.13,1.7,.17);box(scene,rust,x,.88,z,.09,.07,2.55);box(scene,tin,x,1.36,z,.07,.045,2.55);}}
+ // Side-room cuts preserve all geometry outside the two annex footprints.
+ const annexes=[{minX:-11.6,maxX:-7.45,minZ:1,maxZ:8.2,door:[4.2,6.2]},{minX:7.45,maxX:11.1,minZ:-8,maxZ:-.9,door:[-5,-2.8]}];
+ const annexFor=x=>annexes[x<0?0:1];
+ function cutSpan(z,length,a,b,fn){const lo=z-length/2,hi=z+length/2;for(const [l,h] of [[lo,Math.min(hi,a)],[Math.max(lo,b),hi]])if(h-l>.015)fn((l+h)/2,h-l);}
+ function inAnnex(x,z,pad=0){return annexes.some(a=>x>a.minX-pad&&x<a.maxX+pad&&z>a.minZ-pad&&z<a.maxZ+pad);}
+ for(let z=-27;z<35;z+=2.5){for(const x of [-8,8]){const a=annexFor(x);if(z<a.minZ||z>a.maxZ)box(scene,green,x,.85,z,.13,1.7,.17);cutSpan(z,2.55,a.minZ,a.maxZ,(zz,len)=>{box(scene,rust,x,.88,zz,.09,.07,len);box(scene,tin,x,1.36,zz,.07,.045,len);});}}
  // Silhouettes: water tower, cooling stacks, shuttered administration building.
  for(const [x,z,r,h] of [[-18,-25,2.4,16],[-22,-31,1,18],[21,-16,1.7,12],[26,-26,1.4,15]]){
   shaft(scene,stone,x,h/2,z,r,h,r);shaft(scene,rust,x,h-.75,z,r*1.04,.42,r*1.04);shaft(scene,tin,x,h*.64,z,r*1.05,.36,r*1.05);
@@ -251,13 +256,13 @@ export function makeWorld(canvas){
  const archLight=new T.Mesh(new T.BoxGeometry(14,.05,.07),glow.clone());archLight.position.set(0,2.7,12.5);scene.add(archLight);
  // Roof trusses and production line; concrete clerestories let in the dusk.
  for(const x of [-7.65,7.65]){
-  box(scene,stone,x,1,0,.4,2,22);
-  for(let z=-9;z<=10;z+=3.8){box(scene,green,x,3,z,.43,6,.45);box(scene,tin,x,4.7,z+.9,.14,1.15,1.55);}
+  const [doorLo,doorHi]=annexFor(x).door;cutSpan(0,22,doorLo,doorHi,(zz,len)=>box(scene,stone,x,1,zz,.4,2,len));box(scene,stone,x,2.48,(doorLo+doorHi)/2,.4,.96,doorHi-doorLo);
+  for(let z=-9;z<=10;z+=3.8){const zcol=x<0&&Math.abs(z-6.2)<.01?6.48:z;box(scene,green,x,3,zcol,.43,6,.45);box(scene,tin,x,4.7,z+.9,.14,1.15,1.55);}
  }
  for(let z=-8;z<=10;z+=4.4){box(scene,rust,0,5.94,z,15.6,.27,.39);box(scene,tin,-3.6,6.16,z,8.5,.22,4);box(scene,tin,5.1,6.16,z,4.3,.22,4);for(let x=-6;x<7;x+=2.4)box(scene,rust,x,5.57,z,2.35,.13,.21,0,0,(x>0?.2:-.2));}
  solid(green,4.1,-.8,2.15,7.1,1);box(scene,rubber,4.1,1.07,-.8,2.28,.19,7.26);for(let z=-4;z<2.8;z+=.52)shaft(scene,tin,4.1,1.18,z,.14,2.18,.14,0,0,Math.PI/2);
  solid(stone,2.5,6.45,1.28,1.19,.88);solid(dark,-2.5,-1.7,1,.96,.58);solid(rust,-4.75,3.3,1.9,1.8,1.2);
- for(let z=-6;z<10;z+=4){box(scene,moss,-7.14,1.1,z,.23,.61,1.15,0,0,.2);shaft(scene,rust,-6.9,2.8,z,.37,4.15,.37,Math.PI/2,0,0);}
+ for(let z=-6;z<10;z+=4){if(z<3.6||z>6.8){box(scene,moss,-7.14,1.1,z,.23,.61,1.15,0,0,.2);shaft(scene,rust,-6.9,2.8,z,.37,4.15,.37,Math.PI/2,0,0);}}
  label('ЦЕХ 02 / ЭТАК',0,4.45,10.05,4.8,.8);label('ПРИЁМ ОБРАЗЦОВ',4.05,1.75,.65,2.2,.43);
  // Operator's chamber: amber/patina stripes, dense cabinets and fluorescent runs.
  box(scene,green,0,2.85,-27,15.8,5.7,.4);box(scene,stone,0,5.55,-18.96,15.8,.3,16);
@@ -296,8 +301,8 @@ export function makeWorld(canvas){
   box(scene,rust,x,2.49,z,.13,.16,3.55);box(scene,tin,x,4.84,z,.14,.12,3.56);
   for(let j=0;j<4;j++){const zz=z-1.42+j*.88;box(scene,dark,x,3.65,zz,.10,1.98,.70);
    if(rand()>.15)box(scene,glass,x-s*.04,3.65,zz,.05,1.83,.65);}
-  box(scene,stone,x,1.48,z,.12,.17,3.64);
-  for(let i=0;i<4;i++){const y=2.15+i*.63;box(scene,rust,x-s*.07,y,z+1.6,.18,.08,.09);}
+  const [lo,hi]=annexFor(x).door;cutSpan(z,3.64,lo,hi,(zz,len)=>box(scene,stone,x,1.48,zz,.12,.17,len));
+  for(let i=0;i<4;i++){const y=2.15+i*.63;const [lo,hi]=annexFor(x).door;if(y>2.65||z+1.6<lo||z+1.6>hi)box(scene,rust,x-s*.07,y,z+1.6,.18,.08,.09);}
  }
  for(const s of [-1,1])for(let i=0;i<3;i++){const x=s*(6.55+i*.24),y=4.28+i*.38;shaft(scene,i%2?tin:rust,x,y,-.55,.18+i*.06,21.4,.18+i*.06,Math.PI/2,0,0);
   for(let z=-10;z<10;z+=4.4)shaft(scene,dark,x,y,z,.30+i*.06,.13,.30+i*.06,Math.PI/2,0,0);}
@@ -409,10 +414,73 @@ export function makeWorld(canvas){
  for(const y of [.05,.25])shaft(plates,amber,0,y,0,.48,.035,.48);
  const ring=new T.Mesh(trayGeo,glow);ring.rotation.x=Math.PI/2;ring.position.set(-2.7,.85,17.4);scene.add(ring);
  const bolt=new T.Mesh(new T.TorusGeometry(.075,.032,5,6),ivory);bolt.visible=false;scene.add(bolt);let boltStart=-10,origin=new T.Vector3();
- installPlants();
+
+ // Annexes: archive with cassette reels and resonator with an invented luminous field.
+ // No real-world device operation is represented; all props are static fictional scenery.
+ const preAnnexSeed=seed;
+ const paper=P('#b3aa89','cloth',.45,.02,.02),ceramic=P('#9ba8a4','concrete',.38,.025,.02);
+ function roomShell(a,colour){
+  const cx=(a.minX+a.maxX)/2,cz=(a.minZ+a.maxZ)/2,w=a.maxX-a.minX,d=a.maxZ-a.minZ,outer=cx<0?a.minX:a.maxX;
+  box(scene,stone,cx,-.12,cz,w+.12,.24,d+.12);
+  box(scene,stone,cx,3.35,cz,w+.15,.25,d+.18);
+  box(scene,stone,outer,1.6,cz,.27,3.2,d+.20);
+  for(const z of [a.minZ,a.maxZ])box(scene,stone,cx,1.6,z,w+.14,3.2,.27);
+  box(scene,colour,outer+(cx<0?.16:-.16),.65,cz,.06,1.3,d-.22);
+  for(const z of [a.minZ+.15,a.maxZ-.15])box(scene,colour,cx,.65,z,w-.19,1.30,.05);
+  for(const z of [a.minZ+.45,a.maxZ-.45]){shaft(scene,rust,outer+(cx<0?.29:-.29),1.52,z,.11,3.03,.11);}
+  for(let z=a.minZ+.42;z<a.maxZ;z+=.91)box(scene,dark,cx,.006,z,w,.012,.02);
+  for(let x=a.minX+.45;x<a.maxX;x+=.95)box(scene,dark,x,.006,cz,.021,.012,d);
+  const x=cx<0?-7.66:7.66,mid=(a.door[0]+a.door[1])/2;
+  for(const z of a.door){box(scene,rust,x,1.24,z,.46,2.48,.13);box(scene,tin,x,1.24,z,.48,.12,.15);}
+  box(scene,rust,x,2.54,mid,.47,.19,a.door[1]-a.door[0]+.13);
+  box(scene,amber,x,0.015,mid,.65,.025,a.door[1]-a.door[0]-.13);
+  box(scene,dark,cx,3.19,cz,.31,.16,2.2);box(scene,colour,cx,3.07,cz,.25,.10,1.9);
+ }
+ roomShell(annexes[0],green);roomShell(annexes[1],green);
+ label('АРХИВ',-7.40,2.82,5.2,.94,.22,'#4e4133','#e5c788',Math.PI/2);
+ label('РЕЗОНАТОРНАЯ',7.4,2.82,-3.9,1.36,.22,'#233d3b','#b6efda',-Math.PI/2);
+ // Archive's cabinets have doors, paper boxes, open shelves, and a dirty inspection desk.
+ for(const z of [1.65,3.95,7.53]){
+  const x=-11.13;
+  solid(green,x,z,.64,1.08,1.98);
+  for(let y=.4;y<1.88;y+=.38){box(scene,dark,x+.33,y,z,.04,.32,.94);box(scene,tin,x+.36,y+.09,z,.045,.045,.66);box(scene,amber,x+.39,y+.052,z+.26,.035,.075,.09);}
+ }
+ for(let z=1.5;z<8;z+=1.3){box(scene,rust,-11.23,2.60,z,.15,.13,1.2);shaft(scene,tin,-11.24,2.78,z,.12,1.28,.12,Math.PI/2);}
+ for(const y of [.94,1.55]){box(scene,wood,-11.17,y,5.75,.65,.075,1.36);for(let i=0;i<5;i++){const z=5.19+i*.25;box(scene,i%2?paper:dark,-11.15,y+.18,z,.50,.29,.19,0,0,(i%3-1)*.025);box(scene,paper,-10.88,y+.20,z,.025,.11,.13);}}
+ box(scene,dark,-11.23,.51,5.75,.46,.12,1.35);box(scene,tin,-10.89,.51,5.75,.09,.13,1.35);
+ // two compact pedestals, their collectible props visible above, route between clear
+ function pedestal(x,z,m){
+  solid(m,x,z,.69,.66,.68);
+  box(scene,tin,x,.71,z,.73,.07,.70);box(scene,dark,x,.28,z+.36,.53,.28,.05);
+ }
+ pedestal(-10.0,6.3,green);pedestal(-10.0,2.7,rust);
+ const caches={};for(const id of ['film','badge','spark'])caches[id]=new T.Group();
+ for(const g of Object.values(caches))scene.add(g);
+ caches.film.position.set(-10,.85,6.3);box(caches.film,black,0,0,0,.28,.13,.18);for(const x of [-.08,.08]){shaft(caches.film,tin,x,.077,0,.105,.032,.105);shaft(caches.film,dark,x,.098,0,.043,.013,.043);}box(caches.film,paper,0,.08,.065,.23,.017,.07);
+ caches.badge.position.set(-10,.84,2.7);box(caches.badge,amber,0,.005,0,.24,.036,.16);box(caches.badge,paper,0,.032,0,.20,.014,.12);box(caches.badge,dark,-.056,.042,0,.053,.015,.082);for(let z=-.04;z<=.05;z+=.03)box(caches.badge,green,.031,.042,z,.077,.014,.006);
+ // Resonator cabinet and luminous core; decorative fictional apparatus.
+ pedestal(9.9,-6.2,green);caches.spark.position.set(9.9,.87,-6.2);oval(caches.spark,ceramic,0,.015,0,.29,.2,.3);const sparkRing=new T.Mesh(new T.TorusGeometry(.117,.024,8,24),glow);sparkRing.rotation.x=Math.PI/2;caches.spark.add(sparkRing);
+ solid(dark,10.66,-1.7,.49,1.1,2.07);for(let i=0;i<7;i++){box(scene,tin,10.39,.33+i*.26,-1.7,.04,.09,.9);box(scene,i%2?glow:amber,10.37,.33+i*.26,-1.98,.04,.045,.045);}
+ const fieldRing=new T.Group();scene.add(fieldRing);fieldRing.position.set(10.47,1.8,-4.6);
+ const fieldM=glow.clone();for(let i=0;i<3;i++){const m=new T.Mesh(new T.TorusGeometry(.48+i*.16,.025,7,48),fieldM);m.rotation.set(0,i*.8,i*.57);fieldRing.add(m);}
+ const fieldHalo=new T.Sprite(new T.SpriteMaterial({map:lampMap,color:0x8ce3c7,transparent:true,opacity:.22,blending:T.AdditiveBlending,depthWrite:false}));fieldHalo.scale.set(1.7,1.7,1);fieldRing.add(fieldHalo);
+ // Three minimally-sized contract stations, with flat boxes and illuminated displays.
+ // Their plinths are outside the old colliders, and no new central blocking geometry is introduced.
+ function expeditionPost(x,z,title,mat){
+  const g=new T.Group();scene.add(g);g.position.set(x,0,z);
+  box(g,green,0,.19,0,.51,.38,.43);box(g,tin,0,.42,0,.55,.06,.47);box(g,mat,0,.468,0,.31,.036,.25);
+  // Wall-height labels are intentionally narrow and low to keep the workshop visible.
+  const c=document.createElement('canvas');c.width=256;c.height=64;const q=c.getContext('2d');q.fillStyle='#283631';q.fillRect(0,0,256,64);q.fillStyle='#e7d4a3';q.font='bold 22px monospace';q.textAlign='center';q.textBaseline='middle';q.fillText(title,128,32,244);
+  const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace;const panel=new T.Mesh(new T.PlaneGeometry(.82,.22),new T.MeshBasicMaterial({map:tex,side:T.DoubleSide}));panel.position.set(0,.71,0.18);g.add(panel);return g;
+ }
+ // Safe marker is a flush floor strip, so the existing central rail path remains completely clear.
+ const depot=expeditionPost(0,10.6,'ДЕПО',glow);depot.scale.y=.25;
+ const archivePost=expeditionPost(-4.2,9.3,'АРХИВ',warm),shiftPost=expeditionPost(4.7,9.3,'СМЕНА',glow);
+ lamp(-9.45,3.06,5.45,0xffc28f,1.8,25);lamp(-9.55,3.06,2.3,0xf5cda0,1.4,16);lamp(9.55,3.06,-4.1,0x68f0d7,1.8,30);
+ seed=preAnnexSeed;installPlants();
  for(const b of batches.values()){const mesh=new T.InstancedMesh(b.geo,b.mat,b.ms.length);b.ms.forEach((m,i)=>mesh.setMatrixAt(i,m));mesh.castShadow=true;mesh.receiveShadow=true;mesh.computeBoundingSphere();scene.add(mesh);}
  function resize(){const w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h)return;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();}resize();window.addEventListener('resize',resize);
- function open(x,z){return Math.abs(x)<7.46&&z<32.3&&z> -26.4&&!obstacles.some(([a,b,w,d])=>Math.abs(x-a)<w&&Math.abs(z-b)<d);}
+ function open(x,z){const core=Math.abs(x)<7.46&&z<32.3&&z> -26.4;const a=annexFor(x),[lo,hi]=a.door;const room=(Math.abs(x)>8.06&&x>a.minX+.27&&x<a.maxX-.27&&z>a.minZ+.27&&z<a.maxZ-.27);const connector=(Math.abs(x)>=7.44&&Math.abs(x)<=8.15&&z>lo+.22&&z<hi-.22);return (core||room||connector)&&!obstacles.some(([a,b,w,d])=>Math.abs(x-a)<w&&Math.abs(z-b)<d);}
  function draw(p,s,t,active){
   camera.position.set(p.x,1.59+(active?p.bob:0),p.z);sky.position.copy(camera.position);skyClock.value=t;wind.value=t;camera.rotation.order='YXZ';camera.rotation.set(p.pitch,p.yaw,0,'YXZ');
   for(const [i,d] of [d1,d2].entries()){const phase=t*(i?.54:.38)+i;const dead=s.end==='sealed',sit=s.end==='hollow',busy=s.signal>t&&!i;
@@ -424,6 +492,11 @@ export function makeWorld(canvas){
   plates.visible=s.choice==='aid'&&!s.empty;plates.position.set(-2.5,.7+Math.sin(t)*.04,-1.7);plates.rotation.y=t*.66;
   ring.rotation.z=t*.6;archLight.position.y=1.8+Math.sin(t*1.5)*.8;archLight.visible=s.chapter===0&&s.signal<=t&&!s.tag;
   if(t-boltStart<.77){let a=(t-boltStart)/.77;bolt.visible=true;bolt.position.set(origin.x+(-2.7-origin.x)*a,origin.y+(1-origin.y)*a+Math.sin(a*Math.PI)*1.3,origin.z+(17.4-origin.z)*a);bolt.rotation.x=t*13;}else bolt.visible=false;
+  const exp=s.exp,pack=exp?.pack,done=!!exp?.contract;
+  for(const [id,g] of Object.entries(caches)){const has=Array.isArray(pack)?pack.some(v=>v===id||v?.id===id):!!pack?.[id];g.visible=!!exp?.active&&!has&&!done;g.rotation.y=.12*Math.sin(t*.7);}
+  const fieldPhase=((t+(Number(exp?.seed)||0))%36+36)%36;const strength=exp?.active?(fieldPhase<22?.28:fieldPhase<26?.65:fieldPhase<32?1.8:.55):.22;
+  fieldM.emissiveIntensity=strength*2.0;fieldHalo.material.opacity=strength*.20;fieldRing.rotation.y=t*.27;fieldRing.rotation.z=.08*Math.sin(t);
+  depot.visible=s.chapter===1&&!done;archivePost.visible=shiftPost.visible=!!exp?.active&&!done;
   const indoors=p.z< -10.5;scene.fog.color.setHex(indoors?0x263936:0x6d7368);scene.fog.density=indoors?.033:.015;hemi.intensity=indoors?.64:.95;lightNear(p);renderer.render(scene,camera);
  }
  function toss(p,t){origin.set(p.x,1.4,p.z);boltStart=t;}

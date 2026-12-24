@@ -23,3 +23,16 @@ button:focus-visible,a:focus-visible{outline:2px solid #fff;outline-offset:3px}b
 @media(pointer:coarse),(max-width:700px){#pad{display:grid}#radio{bottom:auto;left:12px;top:114px;max-width:min(84vw,440px)}#radio #line{font-size:12px}#use{bottom:42px;left:auto;right:12px;max-width:49vw;transform:none}.sheet{background:linear-gradient(0deg,#0b110df5,#101811e3 60%,#10201d85);padding:24px;justify-content:flex-end}.code{margin-top:12px}h1{font-size:clamp(37px,11vw,78px)}}
 @media(max-height:520px){.sheet{justify-content:flex-start;padding:12px 24px}.code{margin-top:4px}.sheet p{font-size:13px;margin:3px 0}.sheet h1,.sheet h2{margin:4px 0;font-size:37px}.actions{margin:5px 0}.small{line-height:1.2}#radio{max-width:38vw;top:auto;bottom:12px;left:auto;right:10px}#use{bottom:86px}#mission{padding:6px 9px}#district{font-size:9px}}
 #fix{font:10px/1.2 ui-monospace,monospace;color:#aab8a2;font-variant-numeric:tabular-nums;margin-top:3px}
+
+/* Compact field-expedition panel; never covers movement buttons. */
+#field-kit{position:absolute;right:13px;top:76px;width:min(280px,44vw);padding:10px 12px;background:#10201de8;border:1px solid #718a766d;border-left:2px solid #aeb77c;color:#cddbbe;box-shadow:0 2px 12px #080c0933;pointer-events:none}
+#field-kit header{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;font:bold 10px/1.2 ui-monospace,monospace;letter-spacing:.07em;color:#e8c489}#kit-state{color:#c6cda7;font-size:10px}
+#kit-meter{font:10px/1.2 ui-monospace,monospace;display:grid;grid-template-columns:1fr auto;gap:5px;margin:6px 0}
+#kit-meter b{color:#c7e0b0;white-space:nowrap}#kit-phase{color:#ccdfc0}.kit-bar{grid-column:1/-1;background:#31443a;border:1px solid #596a53;height:6px}.kit-bar i{display:block;height:100%;background:#a5c686;transition:width .15s linear}
+#kit-pack{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+#kit-pack button{padding:7px 5px;font:700 10px/1.25 ui-monospace,monospace;text-align:left;overflow-wrap:anywhere;box-shadow:none;background:#1f3025;cursor:pointer}
+#kit-pack button:disabled{opacity:.80;cursor:default;border-color:#78906c55}
+#kit-hint{margin-top:7px;font:11px/1.35 system-ui;color:#d9dbbf}
+#field-kit[data-phase=warn]{border-color:#d6a45e;background:#292119ed}#field-kit[data-phase=pulse]{border-color:#f1a05b;background:#36251fec}#field-kit[data-phase=pulse] #kit-phase{color:#f4c078}#field-kit[data-phase=pulse] .kit-bar i{background:#e5a56a}
+@media(max-width:700px){#field-kit{width:min(235px,64vw);top:auto;bottom:115px;right:12px;padding:7px 8px}#kit-hint{font-size:10px}#kit-pack button{padding:6px 4px}#kit-meter{margin:4px 0}}
+@media(max-height:520px){#field-kit{top:72px;bottom:auto;width:min(245px,39vw);padding:7px 8px}#kit-hint{font-size:10px}}

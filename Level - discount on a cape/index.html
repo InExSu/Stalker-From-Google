@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#131b19"><title>Ждалкер · Скидка накидки</title>
+<link rel="stylesheet" href="./sector.css">
+<script type="importmap">{"imports":{"three":"https://unpkg.com/three@0.169.0/build/three.module.js"}}</script>
+</head>
+<body>
+<canvas id="view" aria-label="Трёхмерная сцена градирни, реактора и диспетчерской"></canvas><div class="vignette"></div>
+<main id="intro" class="sheet">
+  <small>ЖДАЛКЕР &nbsp; / &nbsp; ДЕЛО 07</small><span class="code">ГРАДИРНЯ-4 &nbsp; · &nbsp; КОНСТИТУЦИЯ-7</span>
+  <h1>СКИДКА<br>НАКИДКИ</h1><p class="lead">Скидка 90% на защитную накидку. Но всякое действие теперь требует одобрения Конституции-7.</p>
+  <p>Пройди градирню, собери диагностические образцы в реакторе, реши судьбу сектора. Следи за условным игровым фоном и меняй режим накидки.</p>
+  <div class="actions"><button id="start" disabled>Начать вылазку</button><button id="continue" hidden>Продолжить</button><a href="../stalker.html">К выбору уровней</a></div>
+  <p class="small" id="load" role="status">Загружаем Градирню-4…</p><p class="small">WASD / ↑↓: ходьба · мышь с зажатой кнопкой или ←→: обзор · E: действие · G: режим накидки · Esc: пауза. На телефоне: стрелки и поворот пальцем.</p>
+</main>
+<section id="hud" hidden>
+  <div id="mission"><small id="district"></small><span id="objective"></span><span id="where"></span><span id="fix" aria-label="Координаты на карте сектора"></span></div>
+  <button id="pause" aria-label="Пауза">Ⅱ</button>
+  <aside id="radio" role="status" aria-live="polite"><b id="speaker"></b><span id="line"></span></aside>
+  <div id="phase" hidden><label id="phase-label">ДЕТЕКТОР</label><div class="phase-track"><i></i><b id="needle"></b></div><span id="phase-value" aria-live="polite"></span></div><button id="cape" disabled>Защитный режим [G]</button><button id="use" hidden>Действие [E]</button><div id="aim" aria-hidden="true">·</div>
+  <div id="pad" aria-label="Ходьба"><button data-walk="forward" aria-label="Вперёд">▲</button><button data-walk="left" aria-label="Влево">◀</button><button data-walk="back" aria-label="Назад">▼</button><button data-walk="right" aria-label="Вправо">▶</button></div>
+</section>
+<section id="rest" class="sheet" hidden><small>ПОЛЕВОЙ БЛОКНОТ</small><h2>Привал</h2><p>Мир ждёт. Войдя в следующий сектор, ты оставляешь запись в блокноте.</p><div class="actions"><button id="resume">Вернуться</button><a href="../stalker.html">К выбору уровней</a></div></section>
+<section id="epilogue" class="sheet" hidden><small id="stamp"></small><h2 id="end-title"></h2><p class="lead" id="end-text"></p><p id="after"></p><div class="actions"><button id="again">Пройти по-другому</button><a href="../stalker.html">К выбору уровней</a></div><p class="small" id="collection"></p></section>
+<section id="failed" class="sheet" hidden><small>ПРЕВЫШЕНИЕ УСЛОВНОГО ФОНА</small><h2>Проверка прервана</h2><p id="fail-text"></p><div class="actions"><button id="retry">Повторить с записи</button><a href="../stalker.html">К выбору уровней</a></div></section><script type="module">
+const status = document.getElementById('load');
+try { const { boot } = await import('./sector.mjs'); boot(); }
+catch (error) { status.textContent = 'Не удалось запустить 3D. Нужны WebGL 2 и доступ к тому же модулю Three.js, что и в Периметре‑9. Обновите страницу или вернитесь к меню.'; console.error(error); }
+</script>
+</body></html>
