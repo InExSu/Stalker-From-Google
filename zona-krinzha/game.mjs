@@ -1,3 +1,4 @@
+import {gameKey} from './controls.mjs';
 import {makeWorld} from './world.mjs';
 import {DISTRICTS,SPOTS,ENDINGS,START,SAVE_KEY,ARCHIVE_KEY,fresh,districtAt,visit,objective,conclusions,trust,interaction,choose,visibleSpot,nearField,phase,toggleShield,advance,checkpoint,restore} from './story.mjs';
 const $=id=>document.getElementById(id);
@@ -135,7 +136,7 @@ export function boot(){
  $('explore').onclick=()=>{s.end='';panel('play');persist();notice('ПОЛЕВОЙ БЛОКНОТ','Итог записан. Можно продолжать исследование и выбрать другую развязку.');hud();};
  $('again').onclick=()=>askNew('end');
  window.addEventListener('keydown',e=>{
-  const k=e.key.toLowerCase();if(controlKeys.has(k)||['e','g','m','tab','escape',' '].includes(k))e.preventDefault();
+  const k=gameKey(e);if(controlKeys.has(k)||['e','g','m','tab','escape',' '].includes(k))e.preventDefault();
   if(controlKeys.has(k)){if(mode==='play')keys.add(k);return;}
   if(e.repeat)return;
   if(k==='escape'){if(mode==='play')pause();else closeOverlay();return;}
@@ -144,7 +145,7 @@ export function boot(){
   if(k==='tab'){if(mode==='journal')closeOverlay();else if(mode==='play'){persist();panel('journal');}return;}
   if(k==='e'){use();return;}if(k==='g'&&mode==='play')toggleMode();
  });
- window.addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));
+ window.addEventListener('keyup',e=>keys.delete(gameKey(e)));
  window.addEventListener('blur',release);document.addEventListener('visibilitychange',()=>{if(document.hidden)release();});window.addEventListener('pagehide',persist);
  canvas.addEventListener('pointerdown',e=>{if(mode!=='play'||document.pointerLockElement===canvas)return;canvas.setPointerCapture?.(e.pointerId);drag={id:e.pointerId,x:e.clientX,y:e.clientY};});
  canvas.addEventListener('pointermove',e=>{if(!drag||drag.id!==e.pointerId||mode!=='play')return;p.yaw-=(e.clientX-drag.x)*.0042;p.pitch=Math.max(-1.05,Math.min(1.05,p.pitch-(e.clientY-drag.y)*.0037));drag.x=e.clientX;drag.y=e.clientY;});
