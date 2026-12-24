@@ -268,6 +268,7 @@ window.addEventListener('error', () => {
 }, true);
 </script>
 <script type="module">
+import { mergeGeometries as fn_merge_Create } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import * as THREE from 'three';
@@ -526,35 +527,9 @@ medkits.push(box);
 function createEnemy(x, z, type = 'stalker') {
 const group = new THREE.Group();
 let maxHp = 100;
-if (type === 'stalker') {
-const bodyMat = new THREE.MeshStandardMaterial({ color: 0x26292e, roughness: 0.8 });
-const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.36, 0.95, 4, 8), bodyMat);
-torso.position.y = 0.95; torso.castShadow = highQuality;
-const visor = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.13, 0.18), new THREE.MeshBasicMaterial({ color: 0xff3333 }));
-visor.position.set(0, 1.50, 0.28);
-const rifle = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.09, 0.65), new THREE.MeshStandardMaterial({ color: 0x151515, metalness: 0.8 }));
-rifle.position.set(0.32, 1.05, 0.35);
-group.add(rifle);v_gear_Create(group,false);
-} else if (type === 'snork') {
-maxHp = 85;
-const mutantMat = new THREE.MeshStandardMaterial({ color: 0x3b332b, roughness: 0.9 });
-const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.34, 0.7, 4, 8), mutantMat);
-body.rotation.x = 0.65; body.position.y = 0.65; body.castShadow = highQuality;
-const mask = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 0.25, 8), new THREE.MeshBasicMaterial({ color: 0xffaa00 }));
-mask.position.set(0, 0.92, 0.45);
-group.add(body, mask);
-} else if (type === 'controller') {
-maxHp = 450;
-const coatMat = new THREE.MeshStandardMaterial({ color: 0x2c243b, roughness: 0.9 });
-const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.52, 1.25, 4, 8), coatMat);
-body.position.y = 1.15; body.castShadow = highQuality;
-const head = new THREE.Mesh(new THREE.SphereGeometry(0.36, 10, 10), new THREE.MeshStandardMaterial({ color: 0x6e5a7d, roughness: 0.7 }));
-head.position.set(0, 2.05, 0.08);
-const psiAura = new THREE.Mesh(new THREE.TorusGeometry(0.65, 0.03, 8, 24), new THREE.MeshBasicMaterial({ color: 0xa855f7 }));
-psiAura.rotation.x = Math.PI / 2; psiAura.position.y = 2.05;
-group.add(body, head, psiAura);
-}
-group.position.set(x, 0, z);
+maxHp=({controller:450,snork:85,stalker:100})[type]
+v_gear_Create(group,type)
+group.position.set(x, 0, z);group.userData.o_Rig.o_Last.copy(group.position);
 levelGroup.add(group);
 const obj = {
 mesh: group, type, hp: maxHp, maxHp,
@@ -666,7 +641,7 @@ function v_sky_Create(){
  NS.o_Sky=o_Sky;levelGroup.add(o_Sky,o_Sun)
 }
 function v_tree_Create(f_X,f_Z){
- const f_H=5+f_random_Get()*10,f_D=f_random_Get()*2-1
+ const f_H=4+f_random_Get()*10,f_D=f_random_Get()*2-1
  const o_Top=o_vec_Create(f_X+f_D,f_H,f_Z)
  v_beam_Create(o_vec_Create(f_X,0,f_Z),o_Top,.105+f_H*.007)
  v_repeat_Process(12,i=>{
@@ -674,7 +649,8 @@ function v_tree_Create(f_X,f_Z){
  const o_A=o_vec_Create(f_X,0,f_Z).lerp(o_Top,.31+i*.053)
  const o_B=o_A.clone().add(o_vec_Create(Math.cos(f_A)*f_R,.6+f_random_Get()*2,Math.sin(f_A)*f_R))
  v_beam_Create(o_A,o_B,.056)
- v_repeat_Process(3,j=>{
+ if(Math.cos(f_X*17)>-.34)NS.a_Leaves.push([o_B.x,o_B.y-1.46,o_B.z,4.7,3.45])
+ v_repeat_Process(2,j=>{
  const o_C=o_A.clone().lerp(o_B,.4+j*.19)
  v_beam_Create(o_C,o_C.clone().add(o_vec_Create(Math.cos(f_A+j)*1.1,.65+f_random_Get()*1.25,Math.sin(f_A+j))),.023)
  })
@@ -709,7 +685,7 @@ function v_grid_Create(){
  o_part_Create(levelGroup,o_Tube,0x262b29,f_U,7.81,f_Z,.094,.36,.094)
  })
  })
- v_repeat_Process(28,()=>v_tree_Create(i_S*(14+f_random_Get()*34),f_random_Get()*107-59))
+ v_repeat_Process(41,()=>v_tree_Create(i_S*(14+f_random_Get()*34),f_random_Get()*107-59))
  v_repeat_Process(13,i=>o_box_Create(levelGroup,0x9b9279,i_S*3.5,.024,36-i*6,.073,.005,4.7))
  })
  v_repeat_Process(16,i=>o_box_Create(levelGroup,0xb6a783,0,.026,36-i*5,.11,.005,2.25))
@@ -787,8 +763,8 @@ function v_weather_Update(f_Time){
  }
 }
 function v_sector_Create(){
- NS.n_Seed=981
- v_sky_Create();v_scrub_Create();v_grid_Create();v_bus_Create();v_fire_Create()
+ NS.n_Seed=981;NS.a_Leaves=[];NS.o_Wind={value:0}
+ v_sky_Create();v_scrub_Create();v_grid_Create();v_thicket_Create();v_bus_Create();v_fire_Create()
  v_factory_Create(-12,17,1);v_factory_Create(15,1,3);v_factory_Create(-18,-16,4);v_factory_Create(14,-28,2)
  v_lamp_Create(levelGroup,-12,2.53,21.43,0xff8826)
  v_lamp_Create(levelGroup,0,2.53,-33.5,0xff5620)
@@ -829,25 +805,375 @@ function v_depth_Create(){
  })
  v_batch_Create(levelGroup)
 }
-function v_gear_Create(o_Base,b_Friend){
- const i_Coat=b_Friend?0x5d5c3a:0x393e3b
- const c_Box=(...a_Args)=>o_box_Create(o_Base,...a_Args)
- c_Box(i_Coat,0,1.09,0,.57,.67,.36)
- c_Box(0x302d22,0,1.16,-.25,.52,.78,.27)
- c_Box(0x21211b,0,.89,0,.62,.135,.44)
- o_part_Create(o_Base,new THREE.SphereGeometry(1,14,10),i_Coat,0,1.64,0,.26,.29,.26)
- c_Box(0x151814,0,1.59,.195,.34,.31,.15)
- ;[-1,1].forEach(i_S=>{
- const o_Leg=c_Box(i_Coat,.149*i_S,.49,0,.239,.79,.27)
- o_Leg.rotation.x=.12*i_S
- o_Leg.userData.i_Side=i_S
- c_Box(0x201e18,.149*i_S,.113,.038,.253,.22,.41).userData.i_Boot=i_S
- c_Box(i_Coat,.357*i_S,1.18,.06,.18,.51,.24).rotation.x=-.58
- c_Box(0x333328,.27*i_S,1,.31,.19,.19,.52).rotation.y=-i_S*.37
- c_Box(0x544a32,.151*i_S,1.14,.206,.23,.265,.096)
- o_part_Create(o_Base,o_Tube,0x827356,.092*i_S,1.66,.28,.069,.042,.069).rotation.x=1.57
+function o_canvas_Create(i_N){
+ const o_C=document.createElement('canvas');o_C.width=o_C.height=i_N
+ return o_C.getContext('2d')
+}
+function o_tex_Create(o_G){
+ const o_T=new THREE.CanvasTexture(o_G.canvas)
+ o_T.wrapS=o_T.wrapT=THREE.RepeatWrapping;o_T.anisotropy=4
+ return o_T
+}
+// Каждая подвижная часть сохраняет собственную систему координат.
+function v_rigid_Update(o_J){
+ const a_Solids=o_J.children.filter(o_P=>o_P.isMesh&&o_P.material.isMeshStandardMaterial&&!o_P.material.map&&o_P.material.roughness>.2)
+ if(a_Solids.length<2)return
+ const a_Geos=a_Solids.map(o_P=>{
+ o_P.updateMatrix()
+ const o_G=o_P.geometry.index?o_P.geometry.toNonIndexed():o_P.geometry.clone()
+ o_G.applyMatrix4(o_P.matrix)
+ const a_Color=new Float32Array(o_G.attributes.position.count*3)
+ for(let i=0;i<a_Color.length;i+=3)o_P.material.color.toArray(a_Color,i)
+ o_G.setAttribute('color',new THREE.BufferAttribute(a_Color,3))
+ return o_G
  })
- o_part_Create(o_Base,o_Tube,0x30342b,0,1.5,.34,.096,.17,.096).rotation.x=1.57
+ const o_G=fn_merge_Create(a_Geos,false)
+ if(!o_G)return
+ a_Solids.forEach(o_P=>{o_J.remove(o_P);o_P.geometry.dispose()})
+ a_Geos.forEach(o_Geo=>o_Geo.dispose())
+ o_piece_Create(o_J,NS.o_Rigid,o_G,0,0,0)
+}
+
+function v_textile_Create(){
+ NS.o_Rigid=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.65,metalness:.16})
+
+ const o_C=o_canvas_Create(512)
+ o_C.fillStyle='#cec9b6';o_C.fillRect(0,0,512,512)
+ v_repeat_Process(460,i=>{
+ const f_X=f_random_Get()*512,f_Y=f_random_Get()*512
+ o_C.fillStyle=['#525347b9','#75795ac7','#928777aa','#e0d9b477'][i%4]
+ v_repeat_Process(12,()=>o_C.fillRect(f_X+f_random_Get()*42,f_Y+f_random_Get()*25,5+f_random_Get()*18,6+f_random_Get()*9))
+ })
+ o_C.fillStyle='#18151238'
+ v_repeat_Process(256,i=>{o_C.fillRect(i*2,0,1,512);o_C.fillRect(0,i*2,512,1)})
+ NS.o_Camo=o_tex_Create(o_C);NS.o_Fibre=o_wear_Create()
+ const o_S=o_canvas_Create(128),o_R=o_S.createRadialGradient(64,64,2,64,64,63)
+ o_R.addColorStop(0,'#000000df');o_R.addColorStop(.46,'#0000008c');o_R.addColorStop(1,'#00000000')
+ o_S.fillStyle=o_R;o_S.fillRect(0,0,128,128)
+ NS.o_Shadow=new THREE.MeshBasicMaterial({map:o_tex_Create(o_S),transparent:true,depthWrite:false})
+}
+function o_spray_Create(b_Bush){
+ const o_C=o_canvas_Create(512)
+ v_repeat_Process(b_Bush?27:78,i=>{
+ const f_X=256+(f_random_Get()-.5)*(b_Bush?86:350),f_W=(f_random_Get()-.5)*327
+ const f_H=150+f_random_Get()*340
+ const c_Pos=f_T=>[f_X+f_W*f_T*f_T,516-f_H*f_T+Math.abs(f_W)*.68*f_T**3]
+ const o_T=o_C.createLinearGradient(0,512,0,20)
+ o_T.addColorStop(0,'#201e15');o_T.addColorStop(.53,b_Bush?'#686631':'#b19960');o_T.addColorStop(1,'#ebc98d')
+ o_C.strokeStyle=o_T;o_C.lineWidth=b_Bush?3:2
+ o_C.beginPath();o_C.moveTo(f_X,512);v_repeat_Process(14,j=>o_C.lineTo(...c_Pos((j+1)/14)));o_C.stroke()
+ v_repeat_Process(b_Bush?16:6,j=>{
+ const f_T=b_Bush?.32+j*.041:.84+j*.025
+ const [f_U,f_V]=c_Pos(f_T)
+ const i_S=j%2?1:-1
+ o_C.fillStyle=b_Bush?['#595a31','#837339','#b39846','#969341','#524c29'][(i+j)%5]:o_T
+ o_C.beginPath();o_C.ellipse(f_U+7*i_S,f_V,b_Bush?6:2,b_Bush?18:11,i_S*.86+f_W*.003,0,Math.PI*2);o_C.fill()
+ })
+ })
+ return o_tex_Create(o_C)
+}
+function v_foliage_Create(a_Plants,b_Bush){
+ const o_Map=o_spray_Create(b_Bush);o_Map.colorSpace=THREE.SRGBColorSpace
+ const o_M=new THREE.MeshLambertMaterial({map:o_Map,side:THREE.DoubleSide,alphaTest:.32})
+ o_M.onBeforeCompile=o_Shader=>{
+ o_Shader.uniforms.uWind=NS.o_Wind
+ o_Shader.vertexShader='uniform float uWind;\n'+o_Shader.vertexShader.replace('#include <begin_vertex>',`
+ #include <begin_vertex>
+ vec3 root=instanceMatrix[3].xyz;
+ float gust=sin(root.x*.39+root.z*.26+uWind*1.6)+.28*sin(5.*uWind+root.z);
+ transformed.x+=.105*uv.y*uv.y*gust;
+ transformed.z+=.035*uv.y*sin(3.*uWind+root.x);`)
+ }
+ const o_I=new THREE.InstancedMesh(new THREE.PlaneGeometry(1,1,1,4),o_M,a_Plants.length*2)
+ const o_D=new THREE.Object3D()
+ a_Plants.forEach(([f_X,f_Y,f_Z,f_W,f_H],i)=>{
+ o_D.position.set(f_X,f_Y+f_H/2,f_Z);o_D.scale.set(f_W,f_H,1)
+ ;[0,1].forEach(j=>{
+ o_D.rotation.set((i%3-1)*.19,i*1.48+j*1.57,0);o_D.updateMatrix()
+ o_I.setMatrixAt(i*2+j,o_D.matrix)
+ o_I.setColorAt(i*2+j,new THREE.Color().setScalar(.42+.47*f_random_Get()))
+ })
+ })
+ o_I.receiveShadow=true;levelGroup.add(o_I)
+}
+function v_thicket_Create(){
+ const a_Sedge=[],a_Brush=[]
+ v_repeat_Process(highQuality?1550:830,i=>{
+ const f_X=(i%2?1:-1)*(3.77+f_random_Get()**1.95*32),f_Z=f_random_Get()*83-41
+ const f_D=.26+.55*f_random_Get()+.15*Math.sin(f_Z*1.64)
+ a_Sedge.push([f_X,-.018,f_Z,1.3*f_D,f_D])
+ if(i%5===0&&Math.abs(f_X)>6)a_Brush.push([f_X,0,f_Z,1.2+f_D,1.9*f_D])
+ })
+ v_foliage_Create(a_Sedge,false)
+ v_foliage_Create(a_Brush.concat(NS.a_Leaves),true)
+}
+function v_asphalt_Create(o_M){
+ const o_C=o_canvas_Create(1024)
+ o_C.fillStyle='#6b6861';o_C.fillRect(0,0,1024,1024)
+ ;[8,24,128,1024].forEach(i_N=>{
+ const o_A=o_canvas_Create(i_N),o_P=o_A.createImageData(i_N,i_N)
+ for(let i=0;i<o_P.data.length;i+=4){
+ const i_Grey=Math.floor(f_random_Get()*240)
+ o_P.data.set([i_Grey,i_Grey,i_Grey,i_N===1024?141:53],i)
+ }
+ o_A.putImageData(o_P,0,0);o_C.drawImage(o_A.canvas,0,0,1024,1024)
+ })
+ o_C.strokeStyle='#12131193'
+ v_repeat_Process(50,()=>{
+ let f_X=f_random_Get()*1024,f_Y=f_random_Get()*1024
+ o_C.beginPath();o_C.moveTo(f_X,f_Y);o_C.lineWidth=f_random_Get()*2
+ v_repeat_Process(29,()=>{f_X+=(f_random_Get()-.38)*19;f_Y+=(f_random_Get()-.41)*28;o_C.lineTo(f_X,f_Y)})
+ o_C.stroke()
+ })
+ const o_W=o_canvas_Create(512)
+ ;[7,19,57,195].forEach(i_N=>{
+ const o_A=o_canvas_Create(i_N),o_P=o_A.createImageData(i_N,i_N)
+ for(let i=0;i<o_P.data.length;i+=4){
+ const i_Grey=f_random_Get()*255
+ o_P.data.set([i_Grey,i_Grey,i_Grey,255],i)
+ }
+ o_A.putImageData(o_P,0,0);o_W.globalAlpha=i_N===7?1:.27;o_W.drawImage(o_A.canvas,0,0,512,512)
+ })
+ const o_H=o_W.getImageData(0,0,512,512)
+ for(let i=0;i<o_H.data.length;i+=4)o_H.data[i+1]=THREE.MathUtils.clamp((o_H.data[i]-99)*6,18,249)
+ o_W.putImageData(o_H,0,0)
+ o_M.roughnessMap=o_tex_Create(o_W);o_M.roughnessMap.repeat.set(1,6)
+ const o_Map=o_tex_Create(o_C);o_Map.repeat.set(1,10);o_Map.colorSpace=THREE.SRGBColorSpace
+ o_M.map=o_Map;o_M.bumpMap=o_Map;o_M.bumpScale=.017;o_M.roughness=.93
+ o_M.onBeforeCompile=o_Shader=>{
+ o_Shader.fragmentShader=o_Shader.fragmentShader.replace('#include <opaque_fragment>',`
+ vec3 eyeRay=normalize(vViewPosition);
+ float pool=1.-smoothstep(.07,.55,roughnessFactor);
+ float edge=pow(1.-clamp(dot(normal,eyeRay),0.,1.),3.);
+ outgoingLight=mix(outgoingLight,vec3(.39,.36,.29),pool*(.025+.58*edge));
+ #include <opaque_fragment>`)
+ }
+}
+// Модели собираются в локальных координатах суставов. +Z — лицо.
+const o_joint_Create=(o_Parent,f_X=0,f_Y=0,f_Z=0)=>{
+ const o_J=new THREE.Group()
+ o_J.position.set(f_X,f_Y,f_Z);o_Parent.add(o_J);return o_J
+}
+function o_skin_Create(i_Tint,f_Gloss=.85){
+ return new THREE.MeshStandardMaterial({color:i_Tint,roughness:f_Gloss,metalness:f_Gloss<.45?.52:0})
+}
+function o_piece_Create(o_J,o_M,o_G,f_X,f_Y,f_Z){
+ const o_P=new THREE.Mesh(o_G,o_M);o_P.position.set(f_X,f_Y,f_Z)
+ o_P.castShadow=true;o_P.receiveShadow=true;o_J.add(o_P);return o_P
+}
+function o_pad_Create(o_J,o_M,f_X,f_Y,f_Z,f_W,f_H,f_D,f_R=.015){
+ return o_piece_Create(o_J,o_M,new RoundedBoxGeometry(f_W,f_H,f_D,1,f_R),f_X,f_Y,f_Z)
+}
+function o_oval_Create(o_J,o_M,f_X,f_Y,f_Z,f_W,f_H,f_D){
+ const o_P=o_piece_Create(o_J,o_M,new THREE.SphereGeometry(1,16,12),f_X,f_Y,f_Z)
+ o_P.scale.set(f_W,f_H,f_D);return o_P
+}
+function o_disc_Create(o_J,o_M,f_X,f_Y,f_Z,f_R,f_L){
+ const o_P=o_piece_Create(o_J,o_M,new THREE.CylinderGeometry(f_R,f_R,f_L,20),f_X,f_Y,f_Z)
+ o_P.rotation.x=Math.PI/2;return o_P
+}
+// Поперечные сечения ткани с неравномерными складками и затенением швов.
+function o_cloth_Create(o_J,o_M,a_Profile,f_Fold=.055){
+ const a_P=[],a_T=[],a_U=[],a_C=[]
+ a_Profile.forEach(([f_Y,f_X,f_Z,f_C=0],i)=>{
+ v_repeat_Process(25,j=>{
+ const f_A=j*Math.PI/12,f_Crease=Math.sin(6*f_A+.7*i)+.6*Math.cos(11*f_A-2*i)
+ const f_S=1+f_Fold*f_Crease,f_D=.81+.11*f_Crease
+ a_P.push(Math.sin(f_A)*f_X*f_S,f_Y+.009*Math.sin(f_A*3+i),f_C+Math.cos(f_A)*f_Z*f_S)
+ a_C.push(f_D,f_D,f_D);a_U.push(j/24,f_Y*1.6)
+ const i_K=i*25+j
+ if(i&&j)a_T.push(i_K-26,i_K-25,i_K,i_K-26,i_K,i_K-1)
+ })
+ })
+ const o_G=new THREE.BufferGeometry()
+ o_G.setAttribute('position',new THREE.Float32BufferAttribute(a_P,3));o_G.setAttribute('uv',new THREE.Float32BufferAttribute(a_U,2))
+ o_G.setAttribute('color',new THREE.Float32BufferAttribute(a_C,3));o_G.setIndex(a_T);o_G.computeVertexNormals()
+ return o_piece_Create(o_J,o_M,o_G,0,0,0)
+}
+function o_fabric_Create(i_Color){
+ const o_M=o_skin_Create(i_Color)
+ o_M.map=NS.o_Camo;o_M.vertexColors=true;o_M.side=THREE.DoubleSide
+ o_M.bumpMap=NS.o_Fibre;o_M.bumpScale=.02
+ return o_M
+}
+function v_hose_Create(o_J,o_M,a_Path,f_R){
+ const o_C=new THREE.CatmullRomCurve3(a_Path.map(a_V=>o_vec_Create(...a_V)))
+ o_piece_Create(o_J,o_M,new THREE.TubeGeometry(o_C,18,f_R,7,false),0,0,0)
+}
+function v_mask_Create(o_R){
+ const {o_Head:o_H,o_Cloth:o_F,o_Rubber:o_B,o_Brass:o_A,o_Web:o_W,b_Boss,b_Crawl}=o_R
+ o_cloth_Create(o_H,o_F,[[-.156,.192,.177],[-.103,.196,.183],[-.06,.169,.154],[.021,.18,.165],[.126,.165,.163],[.187,.129,.143],[.218,.06,.076],[.226,.002,.003]],.036)
+ o_oval_Create(o_H,o_B,0,.026,.097,.142,.171,.118)
+ o_oval_Create(o_H,o_B,0,-.055,.186,.078,.099,.063)
+ const o_Lens=o_skin_Create(b_Boss?0x934626:0x173436,.18)
+ o_Lens.emissive.setHex(b_Boss?0xad1b03:0x0c1814)
+ const o_Glint=new THREE.MeshBasicMaterial({color:0xc2cbac})
+ ;[-1,1].forEach(i_S=>{
+ const o_E=o_joint_Create(o_H,i_S*.064,.061,.195)
+ o_E.rotation.y=i_S*.27;o_E.scale.set(1,.825,1);o_E.rotateZ(i_S*.095)
+ o_disc_Create(o_E,o_B,0,0,0,.064,.045)
+ o_disc_Create(o_E,o_A,0,0,.025,.052,.01)
+ o_disc_Create(o_E,o_Lens,0,0,.032,.048,.009)
+ o_piece_Create(o_E,o_Glint,new THREE.TorusGeometry(.04,.0025,4,10,1.31),0,0,.038).rotation.z=.76
+ o_disc_Create(o_E,o_Glint,-.018,.017,.038,.004,.003)
+ o_pad_Create(o_H,o_B,.071*i_S,.122,.179,.137,.025,.041).rotation.z=i_S*.16
+ o_pad_Create(o_H,o_W,i_S*.131,.096,.117,.037,.036,.134).rotation.x=.29
+ o_disc_Create(o_H,o_B,.129*i_S,-.037,.137,.042,.061).rotation.y=i_S*.78
+ })
+ v_hose_Create(o_H,o_W,[[-.165,.015,.083],[-.147,.137,.107],[0,.174,.107],[.147,.137,.107],[.165,.015,.083]],.016)
+ const o_Filter=o_joint_Create(o_H,0,-.078,.24);o_Filter.rotation.x=.44
+ o_disc_Create(o_Filter,o_W,0,0,.039,.061,.089)
+ v_repeat_Process(5,i=>o_disc_Create(o_Filter,o_B,0,0,.018*i,.065,.006))
+ o_disc_Create(o_Filter,o_B,0,0,.085,.05,.009)
+ v_repeat_Process(6,i=>o_pad_Create(o_Filter,o_A,0,(i-2.5)*.013,.09,.069,.004,.004))
+ v_hose_Create(o_H,o_B,[[-.113,-.037,.165],[-.188,-.178,.18],[-.205,-.31,.08],[-.16,-.26,-.154]],.021)
+ const o_Pipe=new THREE.CatmullRomCurve3([[-.113,-.037,.165],[-.188,-.178,.18],[-.205,-.31,.08],[-.16,-.26,-.154]].map(a_P=>o_vec_Create(...a_P)))
+ v_repeat_Process(23,i=>{
+ const f_U=i/23
+ const o_Ring=o_piece_Create(o_H,o_W,new THREE.TorusGeometry(.021,.004,4,10),...o_Pipe.getPoint(f_U).toArray())
+ o_Ring.quaternion.setFromUnitVectors(o_vec_Create(0,0,1),o_Pipe.getTangent(f_U))
+ })
+ if(b_Boss)v_repeat_Process(11,i=>{
+ const f_A=(i-5)*.31
+ v_hose_Create(o_H,o_A,[[.12*Math.sin(f_A),.14,-.07],[.28*Math.sin(f_A),.35*Math.cos(f_A),-.16],[.39*Math.sin(f_A),.44*Math.cos(f_A),-.32]],.011)
+ })
+ if(b_Crawl)o_H.rotation.z=.19
+}
+function o_leg_Create(o_R,i_S){
+ const {o_Root,o_Cloth:o_F,o_Web:o_W,o_Rubber:o_B}=o_R
+ const o_Hip=o_joint_Create(o_Root,i_S*.116,.95),o_Knee=o_joint_Create(o_Hip,0,-.443),o_Ankle=o_joint_Create(o_Knee,0,-.443)
+ o_cloth_Create(o_Hip,o_F,[[-.47,.076,.083],[-.425,.085,.094],[-.397,.103,.101],[-.347,.091,.102],[-.31,.112,.12],[-.25,.104,.118],[-.152,.113,.124],[0,.117,.119],[.086,.1,.101]])
+ o_pad_Create(o_Hip,o_W,i_S*.094,-.223,.01,.095,.173,.166,.024)
+ o_pad_Create(o_Hip,o_B,i_S*.131,-.176,.012,.034,.057,.171)
+ o_cloth_Create(o_Knee,o_F,[[-.365,.068,.07],[-.327,.095,.102],[-.298,.078,.081],[-.25,.088,.097],[-.205,.093,.091],[-.13,.098,.098],[-.09,.075,.08],[.03,.091,.09]])
+ o_pad_Create(o_Knee,o_B,0,-.01,.082,.14,.173,.065,.032)
+ o_pad_Create(o_Knee,o_W,0,-.01,.112,.112,.135,.034)
+ o_oval_Create(o_Ankle,o_B,0,.044,0,.086,.146,.094)
+ o_pad_Create(o_Ankle,o_B,0,-.032,.053,.172,.12,.305,.047)
+ o_pad_Create(o_Ankle,o_R.o_Leather,0,-.086,.051,.178,.038,.32)
+ v_repeat_Process(4,i=>o_pad_Create(o_Ankle,o_W,0,.007+i*.022,.088,.093,.009,.012).rotation.z=.15*(i%2?1:-1))
+ return {o_Hip,o_Knee,o_Ankle,i_S}
+}
+function v_sleeve_Create(o_J,o_F,a_Start,a_End,f_R){
+ const o_A=o_vec_Create(...a_Start),o_B=o_vec_Create(...a_End)
+ const f_D=o_A.distanceTo(o_B)
+ const o_P=o_cloth_Create(o_J,o_F,[[0,.01,.01],[.1,1,1],[.22,.96,.93],[.44,.9,.91],[.59,.78,.76],[.71,.89,.92],[.82,.77,.81],[.96,.72,.72],[1,.44,.44]].map(([f_H,f_W,f_Z])=>[f_H*f_D,f_W*f_R,f_Z*f_R]))
+ o_P.position.copy(o_A);o_P.quaternion.setFromUnitVectors(o_vec_Create(0,1,0),o_B.sub(o_A).normalize())
+}
+function o_arm_Create(o_R,i_S){
+ const {o_Chest,o_Cloth:o_F,o_Web:o_W,o_Rubber:o_B,b_Boss,b_Crawl}=o_R
+ const o_Arm=o_joint_Create(o_Chest,.239*i_S,.476,0)
+ const a_Elbow=[.083*i_S,-.247,.097]
+ const a_Hand=b_Crawl||b_Boss?[i_S*.154,-.676,.247]:o_R.b_Friend?(i_S===1?[-.102,-.119,.303]:[.149,-.166,.484]):i_S===1?[-.147,-.129,.324]:[.299,-.069,.593]
+ v_sleeve_Create(o_Arm,o_F,[0,.064,0],a_Elbow,.104)
+ v_sleeve_Create(o_Arm,o_F,a_Elbow,a_Hand,.083)
+ o_oval_Create(o_Arm,o_W,...a_Elbow,.079,.087,.088)
+ o_pad_Create(o_Arm,o_W,i_S*.088,-.076,.034,.023,.12,.118)
+ o_pad_Create(o_Arm,o_R.o_Brass,i_S*.103,-.057,.042,.009,.025,.098)
+ const o_Hand=o_joint_Create(o_Arm,...a_Hand);o_Hand.rotation.z=-i_S*.84
+ o_pad_Create(o_Hand,o_B,0,0,0,.094,.084,.106,.024)
+ o_pad_Create(o_Hand,o_R.o_Web,.042*i_S,.004,0,.019,.049,.077,.009)
+ v_repeat_Process(4,i=>o_pad_Create(o_Hand,o_B,(i-1.5)*.024,-.047,.048,.022,b_Crawl?.21:.082,.032).rotation.x=-.38)
+ return o_Arm
+}
+function v_pack_Create(o_R){
+ const {o_Chest:o_J,o_Web:o_W,o_Rubber:o_B,o_Brass:o_A}=o_R
+ o_pad_Create(o_J,o_W,0,.307,-.199,.415,.524,.245,.068)
+ o_pad_Create(o_J,o_B,0,.267,-.314,.312,.264,.067,.024)
+ o_pad_Create(o_J,o_B,0,.106,0,.46,.088,.369)
+ ;[-1,1].forEach(i_S=>{
+ o_pad_Create(o_J,o_W,.154*i_S,.396,.124,.066,.36,.065).rotation.z=-i_S*.13
+ o_pad_Create(o_J,o_B,.15*i_S,.401,.161,.071,.061,.026)
+ o_pad_Create(o_J,o_A,.15*i_S,.408,.178,.052,.022,.008)
+ o_pad_Create(o_J,o_W,.215*i_S,.157,.028,.125,.165,.164)
+ })
+ v_repeat_Process(4,i=>{
+ const f_X=(i-1.5)*.102
+ o_pad_Create(o_J,o_W,f_X,.231,.164,.099,.197,.089)
+ o_pad_Create(o_J,o_B,f_X,.282,.209,.086,.061,.02)
+ o_disc_Create(o_J,o_A,f_X,.265,.224,.009,.007)
+ })
+ v_hose_Create(o_J,o_B,[[.167,.35,-.24],[.205,.72,-.25],[.249,.91,-.29]],.005)
+}
+function v_rifle_Create(o_R){
+ const {o_Chest:o_C,o_Rubber:o_B,o_Leather:o_L,o_Brass:o_A}=o_R
+ const o_J=o_joint_Create(o_C,.089,.42,.328)
+ o_disc_Create(o_J,o_B,0,.022,-.22,.024,.173)
+ o_pad_Create(o_J,o_L,0,.019,-.311,.068,.134,.109)
+ o_disc_Create(o_J,o_B,0,.081,.235,.011,.217)
+ v_repeat_Process(6,i=>o_pad_Create(o_J,o_B,0,.05,.192+.025*i,.084,.018,.009))
+ ;[-1,1].forEach(i_S=>{
+ v_repeat_Process(4,i=>o_disc_Create(o_J,o_A,i_S*.042,.003,-.06+i*.05,.005,.006).rotation.y=1.57)
+ o_pad_Create(o_J,o_B,i_S*.031,-.127,.106,.007,.151,.02).rotation.x=-.27
+ })
+ v_hose_Create(o_J,o_R.o_Web,[[0,0,-.26],[-.045,-.207,-.05],[-.049,-.224,.216],[0,0,.361]],.009)
+ o_R.o_Rifle=o_J;o_J.position.x=o_R.b_Friend?.122:.089;o_J.rotation.y=o_R.b_Friend?-.87:-.07;o_J.rotation.x=o_R.b_Friend?.26:.085
+ o_pad_Create(o_J,o_B,0,0,.036,.078,.11,.39)
+ o_pad_Create(o_J,o_L,0,.007,.265,.077,.081,.19)
+ o_pad_Create(o_J,o_B,0,-.128,.104,.054,.205,.093).rotation.x=-.27
+ o_disc_Create(o_J,o_B,0,.014,.411,.022,.309)
+ o_disc_Create(o_J,o_A,0,.014,.568,.027,.063)
+ o_pad_Create(o_J,o_B,0,.049,.52,.014,.092,.03)
+ o_pad_Create(o_J,o_B,0,.065,.17,.029,.037,.263)
+}
+function v_gear_Create(o_Base,s_Type){
+ const b_Friend=s_Type==='guide',b_Boss=s_Type==='controller',b_Crawl=s_Type==='snork'
+ const o_Root=o_joint_Create(o_Base),o_Chest=o_joint_Create(o_Root,0,.944),o_Head=o_joint_Create(o_Chest,0,.688,.046)
+ const o_R={o_Root,o_Chest,o_Head,b_Friend,b_Boss,b_Crawl,
+ o_Cloth:o_fabric_Create(b_Friend?0x999166:b_Boss?0x615965:b_Crawl?0x876751:0x656e60),
+ o_Web:o_skin_Create(b_Friend?0x534a2c:0x3e4033),o_Rubber:o_skin_Create(0x191c1b,.57),
+ o_Brass:o_skin_Create(0xa48655,.36),o_Leather:o_skin_Create(0x422c1e),
+ f_Kick:0,f_Phase:0,f_Run:0,f_Hit:0,o_Last:o_Base.position.clone()}
+ o_Base.userData.o_Rig=o_R
+ o_Head.scale.set(.84,.9,.88)
+ o_Head.position.y=.672
+ o_cloth_Create(o_Chest,o_R.o_Cloth,[[.453,.184,.174],[.493,.217,.202],[.545,.213,.206],[.562,.191,.19],[.585,.205,.192],[.61,.169,.151],[.635,.154,.148]],.079)
+ o_cloth_Create(o_Chest,o_R.o_Cloth,[[-.135,.24,.17],[-.05,.26,.18],[.056,.226,.155],[.13,.223,.149],[.23,.237,.17],[.37,.252,.165],[.46,.262,.15],[.519,.232,.136],[.562,.148,.118],[.64,.129,.11]])
+ o_R.a_Legs=[-1,1].map(i=>o_leg_Create(o_R,i))
+ o_R.a_Arms=[-1,1].map(i=>o_arm_Create(o_R,i))
+ v_mask_Create(o_R)
+ if(!b_Crawl)v_pack_Create(o_R)
+ if(!b_Crawl&&!b_Boss)v_rifle_Create(o_R)
+ if(b_Boss){
+ o_Root.scale.setScalar(1.31)
+ o_cloth_Create(o_Chest,o_R.o_Cloth,[[-.725,.389,.326],[-.415,.33,.265],[-.1,.291,.209],[.17,.239,.168]],.116)
+ }
+ const o_Shadow=o_piece_Create(o_Base,NS.o_Shadow,new THREE.PlaneGeometry(1.47,1.09),0,.033,0)
+ o_Shadow.rotation.x=-Math.PI/2;o_Shadow.castShadow=false;o_Shadow.userData.b_Decal=true
+ const a_Joints=[]
+ o_Base.traverse(o_J=>{if(o_J.isGroup)a_Joints.push(o_J)})
+ a_Joints.forEach(v_rigid_Update)
+ o_Base.traverse(o_P=>{if(o_P.isMesh)o_P.userData.i_Owner=o_Base.id})
+}
+function v_stride_Update(o_R,o_L,f_Height){
+ const f_A=o_R.f_Phase+(o_L.i_S<0?Math.PI:0)
+ const f_Z=.315*Math.sin(f_A)*o_R.f_Run+o_L.i_S*.071
+ const f_Y=f_Height-.105-.148*Math.max(0,Math.cos(f_A))*o_R.f_Run
+ const f_K=Math.acos(THREE.MathUtils.clamp(Math.hypot(f_Y,f_Z)/.886,.06,1))
+ o_L.o_Hip.position.y=f_Height
+ o_L.o_Hip.rotation.x=-Math.atan2(f_Z,f_Y)-f_K
+ o_L.o_Knee.rotation.x=f_K*2
+ o_L.o_Ankle.rotation.x=-o_L.o_Hip.rotation.x-2*f_K
+}
+function v_actor_Update(o_Base,f_Time,f_Dt){
+ const o_R=o_Base.userData.o_Rig
+ const f_Walk=Math.min(.36,Math.hypot(o_R.o_Last.x-o_Base.position.x,o_R.o_Last.z-o_Base.position.z))
+ o_R.o_Last.copy(o_Base.position)
+ o_R.f_Run=THREE.MathUtils.lerp(o_R.f_Run,Math.min(1,f_Walk/Math.max(.001,f_Dt*1.4)),Math.min(1,13*f_Dt))
+ o_R.f_Phase+=f_Walk*4.74
+ const f_A=o_R.f_Phase,f_W=o_R.f_Run,f_Breath=Math.sin(f_Time*2.7+o_Base.id)
+ const f_H=(o_R.b_Crawl?.63:.938)-.047*f_W*Math.cos(f_A)**2
+ o_R.o_Chest.position.y=f_H+.007*f_Breath
+ o_R.o_Chest.rotation.set((o_R.b_Crawl?.98:.063)+.11*f_W-o_R.f_Hit,.091*Math.sin(f_A)*f_W,.046*Math.cos(f_A)*f_W)
+ o_R.o_Head.rotation.set((o_R.b_Crawl?-.81:-.06)+f_Breath*.024,o_R.b_Friend?Math.sin(f_Time*.7)*.32:-o_R.o_Chest.rotation.y,.021*f_Breath)
+ o_R.a_Legs.forEach(o_L=>v_stride_Update(o_R,o_L,f_H))
+ o_R.a_Arms.forEach((o_A,i)=>o_A.rotation.x=o_R.b_Crawl?-.97+Math.sin(f_A+i*Math.PI)*.44:o_R.b_Boss?-.72+.53*Math.cos(f_Time*2+i):.018*f_Breath)
+ if(o_R.o_Rifle){
+ o_R.o_Rifle.position.z=.328-o_R.f_Kick*.065
+ o_R.o_Rifle.rotation.x=(o_R.b_Friend?.26:.085)-o_R.f_Kick*.094
+ o_R.f_Kick*=Math.exp(-18*f_Dt)
+ }
+ o_R.f_Hit*=Math.exp(-f_Dt*10)
 }
 function v_weapon_Create(){
  const c_Box=(i_Color,f_X,f_Y,f_Z,f_W,f_H,f_D)=>o_part_Create(gunGroup,new RoundedBoxGeometry(f_W,f_H,f_D,2,Math.min(.018,f_W*.32,f_H*.32,f_D*.32)),i_Color,f_X,f_Y,f_Z,1,1,1)
@@ -866,9 +1192,25 @@ function v_weapon_Create(){
  c_Box(0x282924,.27,-.151,-.852,.007,.082,.021)
  ;[-1,1].forEach(i_S=>c_Box(0x282922,.27+i_S*.023,-.134,-.51,.012,.046,.054))
  v_repeat_Process(9,i=>c_Box(0x222522,.27,-.144,-.31-i*.018,.059,.013,.01))
- v_repeat_Process(4,i=>c_Box(0x39362e,.224,-.234,-.718+i*.031,.035,.065,.028))
- o_part_Create(gunGroup,o_Tube,0x393e32,.117,-.362,-.471,.071,.48,.071).rotation.set(.97,0,-.43)
- o_part_Create(gunGroup,new THREE.SphereGeometry(1,20,14),0x292620,.226,-.263,-.656,.069,.056,.091)
+ v_repeat_Process(4,i=>{
+ const f_Z=-.711+i*.029
+ c_Box(0x25231f,.218,-.223+i*.004,f_Z,.03,.067,.028).rotation.z=.22
+ c_Box(0x35312b,.235,-.256,f_Z,.063,.029,.028).rotation.z=-.12
+ c_Box(0x191816,.205,-.223+i*.004,f_Z,.007,.014,.026)
+ })
+ c_Box(0x34302a,.214,-.231,-.593,.045,.099,.039).rotation.x=.64
+ c_Box(0x29251f,.201,-.274,-.643,.111,.084,.144).rotation.y=-.22
+ const o_Cuff=o_fabric_Create(0x69634d)
+ const o_Arm=o_cloth_Create(gunGroup,o_Cuff,[[0,.087,.082],[.052,.094,.084],[.087,.078,.073],[.114,.088,.083],[.149,.075,.069],[.187,.084,.085],[.218,.069,.064],[.237,.078,.07],[.265,.059,.06],[.304,.063,.065]])
+ o_Arm.position.set(.051,-.362,-.361)
+ o_Arm.quaternion.setFromUnitVectors(o_vec_Create(0,1,0),o_vec_Create(.144,.084,-.256).normalize())
+ const o_CuffBand=c_Round(0x272721,.164,-.296,-.564,.072,.062)
+ o_CuffBand.quaternion.copy(o_Arm.quaternion)
+ c_Box(0x675a3f,.11,-.258,-.553,.035,.02,.053).rotation.y=-.44
+ c_Box(0x191a14,.109,-.25,-.553,.021,.014,.032).rotation.y=-.44
+
+ gunGroup.traverse(o_P=>o_P.castShadow=false)
+ v_repeat_Process(3,i=>c_Box(0x504b3a,.151,-.256,-.678+i*.029,.017,.041,.018).rotation.z=-.25)
  c_Box(0x44483d,-.31,-.23,-.464,.122,.034,.025)
  v_repeat_Process(5,i=>c_Box(0x151913,-.31,-.229,-.348+i*.01,.068,.011,.005))
 }
@@ -910,7 +1252,10 @@ function v_stock_Update(f_Delta){
  o_M.i_Count+=i_Add;o_M.i_Spare-=i_Add
  }
  }
- gunGroup.rotation.x=NS.n_Reload?-.36:0
+ const f_Reload=NS.n_Reload?Math.sin(Math.PI*NS.n_Reload/(currentWeapon===1?1.35:1.9)):0
+ gunGroup.rotation.x=-.36*f_Reload
+ gunGroup.rotation.z=.31*f_Reload
+ mag.position.y=-.31-.23*Math.max(0,f_Reload-.43)*1.75
  document.getElementById('stock').textContent=NS.n_Reload?'Смена магазина…':o_M.i_Count+' / '+o_M.i_Spare+(!o_M.i_Count?' · смени оружие':'')
 }
 function v_facade_Create(f_X,f_Z,i_Floors){
@@ -985,19 +1330,16 @@ ground.rotation.x = -Math.PI / 2; ground.receiveShadow = highQuality;
 levelGroup.add(ground);
 const road = new THREE.Mesh(new THREE.PlaneGeometry(7.5, 86), new THREE.MeshStandardMaterial({ map: asphaltTex, roughnessMap: asphaltRough, roughness: 0.85, metalness: 0.15 }));
 road.rotation.x = -Math.PI / 2; road.position.set(0, 0.02, -4); road.receiveShadow = highQuality;
-levelGroup.add(road);
+v_asphalt_Create(road.material);levelGroup.add(road);
 fireLight = new THREE.PointLight(0xff6a1a, 11, 18);
 fireLight.position.set(-4, 0.9, 32);
 const fireLogs = new THREE.Mesh(new THREE.ConeGeometry(0.5, 0.55, 6), new THREE.MeshBasicMaterial({ color: 0xff6600 }));
 fireLogs.position.set(-4, 0.27, 32);
 levelGroup.add(fireLight);
 allyMesh = new THREE.Group();
-const bodyMat = new THREE.MeshStandardMaterial({ color: 0x3b4735, roughness: 0.8 });
-const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.36, 0.95, 4, 8), bodyMat); torso.position.y = 0.95;
-const visor = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.13, 0.18), new THREE.MeshBasicMaterial({ color: 0x66ff66 })); visor.position.set(0, 1.50, 0.28);
-v_gear_Create(allyMesh,true);
+v_gear_Create(allyMesh,'guide');
 allyMesh.position.set(-5.5, 0, 31);
-allyMesh.lookAt(0, 0, 36);
+allyMesh.lookAt(0, 0, 36);allyMesh.userData.o_Rig.o_Last.copy(allyMesh.position);
 levelGroup.add(allyMesh);
 addProp(3.6, 1.9, 0.7, -4.8, 22);
 addProp(3.6, 1.9, 0.7,  4.8, 14);
@@ -1195,21 +1537,19 @@ setTimeout(() => el.style.opacity = '0', 2600);
 const raycaster = new THREE.Raycaster();
 function fireSingleRay(spreadX, spreadY, damage, maxDist) {
 raycaster.setFromCamera(new THREE.Vector2(spreadX, spreadY), camera);
-const enemyParts = enemies.flatMap(en => en.mesh.children);
+const enemyParts = enemies.map(en=>en.mesh);
 const targets = [...enemyParts, ...coverMeshes];
-const hits = raycaster.intersectObjects(targets);
+const hits = raycaster.intersectObjects(targets,true).filter(o_H=>!o_H.object.userData.b_Decal);
 const muzzleWorld = new THREE.Vector3();
 muzzleFlash.getWorldPosition(muzzleWorld);
 if (hits.length > 0 && hits[0].distance < maxDist) {
 const hit = hits[0];
 spawnTracer(muzzleWorld, hit.point, 0xffdd77);
 spawnSparks(hit.point, 0xffaa33);
-const hitParent = hit.object.parent;
-const enemy = enemies.find(en => en.mesh === hitParent);
+const enemy=enemies.find(en=>en.mesh.id===hit.object.userData.i_Owner);
 if (enemy) {
 enemy.hp -= damage;
-hitParent.children[0].material.emissive.setHex(0x660000);
-setTimeout(() => { if (enemy.hp > 0) hitParent.children[0].material.emissive.setHex(0x000000); }, 100);
+enemy.mesh.userData.o_Rig.f_Hit=.26
 if (enemy.type === 'controller') {
 document.getElementById('boss-bar').style.width = Math.max(0, (enemy.hp / enemy.maxHp) * 100) + '%';
 }
@@ -1356,12 +1696,16 @@ startAmbientDrone();gunGroup.visible=true;flashlight.visible=true;
 resetJoystick();
 switchWeapon(1);
 if (loadStage2) {
-buildStage2();
+NS.b_Preview=false;buildStage2();
 } else {
 v_storage_Set('stalker_x9_save', '');
 hp = 100; hasArtifact = false;
 updateHpUI();
-buildStage1();
+if(NS.b_Preview){
+ NS.b_Preview=false
+ camera.position.set(0,1.7,36)
+ camera.rotation.set(0,0,0)
+}else buildStage1();
 }
 v_checkpoint_Update();
 v_session_Resume();
@@ -1497,8 +1841,9 @@ function animate() {
 requestAnimationFrame(animate);
 const dt = Math.min(clock.getDelta(), 0.05);
 const elapsed = clock.getElapsedTime();
-v_weather_Update(elapsed);
-if (fireLight) fireLight.intensity = 34 + Math.sin(elapsed * 14) * 2.5;
+v_weather_Update(elapsed);NS.o_Wind.value=elapsed;
+if(allyMesh)v_actor_Update(allyMesh,elapsed,dt);
+if (fireLight) fireLight.intensity = 26 + Math.sin(elapsed * 14) * 2.5;
 if (beaconLight && beaconLight.intensity > 0) beaconLight.intensity = 12 + Math.sin(elapsed * 5) * 6;
 labLights.forEach((l, i) => {
 if (l.flicker) {
@@ -1668,16 +2013,8 @@ geigerTimer = Math.max(0.07, 0.5 - danger * 0.42);
 enemies.forEach(en => {
 const dist = en.mesh.position.distanceTo(camera.position);
 en.mesh.lookAt(camera.position.x, 0, camera.position.z);
-if(en.type==='stalker'){
- const f_Phase=(en.mesh.position.x+en.mesh.position.z)*3.94
- en.mesh.children.forEach(o_P=>{
- const f_Move=Math.sin(f_Phase)
- if(o_P.userData.i_Side){o_P.rotation.x=f_Move*.48*o_P.userData.i_Side;o_P.position.z=-o_P.rotation.x*.35}
- if(o_P.userData.i_Boot){o_P.position.z=.038-f_Move*.34*o_P.userData.i_Boot;o_P.position.y=.115+.1*Math.max(0,Math.cos(f_Phase)*o_P.userData.i_Boot)}
- })
-}
+v_actor_Update(en.mesh,elapsed,dt)
 if (en.type === 'controller') {
-en.mesh.children[2].rotation.z += dt * 3;
 if (dist < 28) {
 document.getElementById('boss-hud').style.display = 'block';
 if (dist > 9) {
@@ -1714,7 +2051,7 @@ dir.y = 0; dir.normalize();
 const nx = en.mesh.position.x + dir.x * 5.6 * dt;
 const nz = en.mesh.position.z + dir.z * 5.6 * dt;
 if (!isBlocked(nx, nz)) { en.mesh.position.x = nx; en.mesh.position.z = nz; }
-en.mesh.position.y = Math.abs(Math.sin(elapsed * 11)) * 0.55;
+en.mesh.position.y = 0;
 en.shootTimer -= dt;
 if (dist < 1.9 && en.shootTimer <= 0) {
 en.shootTimer = 1.0;
@@ -1735,6 +2072,7 @@ if (!isBlocked(nx, nz)) { en.mesh.position.x = nx; en.mesh.position.z = nz; }
 }
 en.shootTimer -= dt;
 if (en.shootTimer <= 0) {
+en.mesh.userData.o_Rig.f_Kick=1;
 en.shootTimer = en.aggressive ? 1.1 : 2.0;
 const enemyEye = en.mesh.position.clone().setY(1.3);
 const toPlayer = new THREE.Vector3().subVectors(camera.position, enemyEye).normalize();
@@ -1782,11 +2120,13 @@ composer.render();
 renderer.render(scene, camera);
 }
 }
+NS.b_Preview=true
+v_textile_Create()
 v_weapon_Create()
 buildStage1()
 v_grime_Create()
-camera.position.set(-1.6,1.43,35.6)
-camera.lookAt(-5.4,2.05,23)
+camera.position.set(-4.3,1.51,32.32)
+camera.lookAt(-7.3,1.26,30.96)
 gunGroup.visible=false
 flashlight.visible=false
 animate();
