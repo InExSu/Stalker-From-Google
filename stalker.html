@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>S.T.A.L.K.E.R. Web3D — Периметр-9 & Х-9 [FINAL RELEASE]</title>
+<title>Сталкер — Периметр-9, Х-9 и Муравейник</title>
 <style>
   * { margin: 0; padding: 0; box-sizing: border-box; user-select: none; -webkit-user-select: none; touch-action: none; }
   body { overflow: hidden; background: #030504; font-family: 'Courier New', monospace; color: #c8d6c3; }
@@ -233,7 +233,7 @@ body:has(#mobile-controls[style*="display: block"]) #hud .panel{font-size:10px;p
 
 <div id="overlay">
   <small>ЗОНА ОТЧУЖДЕНИЯ &nbsp; / &nbsp; 18:47</small>
-  <h1>ПЕРИМЕТР<span>–9</span></h1>
+  <h1>Сталкер</h1>
   <p>Три дня назад вышка снова вышла в эфир. Дежурный читает по рации имена погибших. Сегодня он назвал твоё.<br><br>Поговори с проводником у костра. Найди вход в Х‑9 под сигнальной вышкой.</p>
   <div>
     <button id="start-btn" disabled class="menu-btn">НАЧАТЬ ВЫЛАЗКУ</button>
@@ -289,14 +289,16 @@ touchBtnToggle.addEventListener('click', () => {
 isMobileMode = !isMobileMode;
 touchBtnToggle.textContent = `СЕНСОРНЫЕ КНОПКИ: ${isMobileMode ? 'ВКЛ' : 'ВЫКЛ'}`;
 });
+// Separate edition: never address the original index.html's keys, even when both share one origin.
+const STORAGE_PREFIX = 'stalker_extended.v1.';
 function s_storage_Get(s_Key) {
-  try { return localStorage.getItem(s_Key) || ''; } catch { return ''; }
+  try { return localStorage.getItem(STORAGE_PREFIX + s_Key) || ''; } catch { return ''; }
 }
 function v_storage_Set(s_Key, s_Value) {
-  try { s_Value ? localStorage.setItem(s_Key, s_Value) : localStorage.removeItem(s_Key); }
+  try { s_Value ? localStorage.setItem(STORAGE_PREFIX + s_Key, s_Value) : localStorage.removeItem(STORAGE_PREFIX + s_Key); }
   catch { showNotice('Хранилище недоступно. Игра продолжится без сохранения.'); }
 }
-const savedGfx = s_storage_Get('stalker_gfx');
+const savedGfx = s_storage_Get('gfx');
 let highQuality = savedGfx ? (savedGfx === 'high') : !isMobileMode;
 // --- ПРОЦЕДУРНЫЕ ТЕКСТУРЫ ---
 function makeNoiseTexture(baseHex, speckHex, repeatX, repeatY, isRoughness = false) {
@@ -425,7 +427,7 @@ flashlight.castShadow = highQuality;
 ashParticles.visible = highQuality;
 document.getElementById('crt-overlay').style.display = highQuality ? 'block' : 'none';
 renderer.shadowMap.needsUpdate = true;
-v_storage_Set('stalker_gfx', highQuality ? 'high' : 'low');
+v_storage_Set('gfx', highQuality ? 'high' : 'low');
 gfxBtn.textContent = highQuality
 ? 'ГРАФИКА: ВЫСОКАЯ'
 : 'ГРАФИКА: НИЗКАЯ';
@@ -571,7 +573,7 @@ let surgeActive = false;
 let surgeTimer = 6.0;
 let bounds = { minX: -35, maxX: 35, minZ: -32, maxZ: 42 };
 function saveProgress() {
-v_storage_Set('stalker_x9_save', JSON.stringify({ stage: currentStage, hp, hasArtifact }));
+v_storage_Set('x9_save', JSON.stringify({ stage: currentStage, hp, hasArtifact }));
 }
 // --- ЭТАП 1: ВЫШКА «ПЕРИМЕТР-9» ---
 const NS={a_Flames:[],a_Caches:[],a_Load:[],n_Delay:0,n_Reload:0,n_Rest:0,n_Seed:11,o_Sky:false}
@@ -1703,7 +1705,7 @@ switchWeapon(1);
 if (loadStage2) {
 NS.b_Preview=false;buildStage2();
 } else {
-v_storage_Set('stalker_x9_save', '');
+v_storage_Set('x9_save', '');
 hp = 100; hasArtifact = false;
 updateHpUI();
 if(NS.b_Preview){
@@ -1729,7 +1731,7 @@ else v_lock_Error();
 }
 }
 function o_checkpoint_Get() {
-  try { return JSON.parse(s_storage_Get('stalker_x9_save')) || {}; } catch { return {}; }
+  try { return JSON.parse(s_storage_Get('x9_save')) || {}; } catch { return {}; }
 }
 function v_checkpoint_Update() {
 const saved = o_checkpoint_Get();
@@ -1792,7 +1794,7 @@ else if (e.button === 2) throwBolt();
 document.addEventListener('contextmenu', e => e.preventDefault());
 // --- ФИНАЛ ---
 function finishGame(htmlText) {
-v_storage_Set('stalker_x9_save', '');
+v_storage_Set('x9_save', '');
 document.getElementById('term-desc').innerHTML = htmlText;
 document.getElementById('term-buttons').innerHTML = `<a class="menu-btn sector-link" href="./Level%20-%20Blow%20it%20all%20to%20hell!/index.html">ДАЛЬШЕ: СЕКТОР «МУРАВЕЙНИК» →</a><button class="menu-btn" onclick="location.reload()">НАЧАТЬ ЗАНОВО</button>`;
 }
