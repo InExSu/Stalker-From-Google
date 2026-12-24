@@ -1,4 +1,5 @@
 import { makeWorld } from './world.mjs';
+import {samples,expPhase,expHint,expTick,dropExp,atDepot} from './expedition.mjs';
 import { spots, endings, fresh, restore, checkpoint, spawns, options, objective, act, cross } from './story.mjs';
 const $=id=>document.getElementById(id);
 const read=(key,fallback)=>{try{return JSON.parse(localStorage.getItem('anthill.1.'+key))??fallback;}catch{return fallback;}};
@@ -7,7 +8,19 @@ const districts=['01 / Свалка верификации','02 / Конвейе
 export function boot(){
  const view=$('view'),game=makeWorld(view),keys=new Set(),walkers=new Map();
  let state=fresh(),p={x:.4,z:29.4,yaw:.3,pitch:-.027,bob:0},mode='intro',time=0,last=0,
-     radioUntil=0,lastBump=-8,nearest='',lastDraw=0,lastHud=-1,drag=null;
+     radioUntil=0,lastBump=-8,nearest='',lastDraw=0,lastHud=-1,drag=null,lastExpSave=-1;
+ // A separate optional field expedition panel; no changes to index.html or the primary menu.
+ const field=document.createElement('aside');field.id='field-kit';field.hidden=true;field.setAttribute('aria-label','Полевой ранец и детектор');
+ field.innerHTML='<header><b>ДЕЛО 41-Б</b><span id="kit-state">необязательно</span></header><div id="kit-meter" hidden><span id="kit-phase"></span><b id="kit-charge"></b><div class="kit-bar"><i></i></div></div><div id="kit-pack" hidden><button id="kit-slot0"></button><button id="kit-slot1"></button></div><div id="kit-hint"></div>';
+ $('hud').appendChild(field);
+ for(let i=0;i<2;i++)$('kit-slot'+i).onclick=()=>{if(mode!=='play')return;const item=state.exp.pack[i];if(item&&dropExp(state,item,p)){say('ПОЛЕВОЙ ПОСТ','Образец возвращён в тайник. Ячейка свободна.');persist();hud();}};
+ function kitHud(){const e=state.exp;field.hidden=state.chapter!==1;if(field.hidden)return;
+  const active=e.active&&!e.contract;const ph=expPhase(time,e.seed);$('kit-state').textContent=e.contract==='archive'?'АРХИВ ПРИНЯЛ':e.contract==='crew'?'СМЕНА ГОТОВА':e.active?'РАНЕЦ '+e.pack.length+'/2':'НЕОБЯЗАТЕЛЬНО';
+  $('kit-meter').hidden=!active;$('kit-pack').hidden=!active;field.dataset.phase=active?ph.kind:'clear';
+  if(active){$('kit-phase').textContent=ph.name+' · '+Math.ceil(ph.remaining)+' с';$('kit-charge').textContent='Заряд '+Math.floor(e.charge)+'%';field.querySelector('.kit-bar i').style.width=e.charge+'%';
+   for(let i=0;i<2;i++){const slot=$('kit-slot'+i),id=e.pack[i];slot.textContent=id?samples[id].name+(atDepot(p)?' ×':''):'Пустая ячейка';slot.disabled=!id||!atDepot(p);slot.title=id&&atDepot(p)?'Вернуть образец в тайник':'Выкладывать образцы можно на полевом посту';}}
+  $('kit-hint').textContent=expHint(e);
+ }
  let shelf=read('archive',[]);if(!Array.isArray(shelf))shelf=[];shelf=shelf.filter(x=>Object.hasOwn(endings,x));
  function persist(){save('checkpoint',checkpoint(state));}
  function say(who,what,duration=8){$('speaker').textContent=who;$('line').textContent=what;radioUntil=time+duration;$('radio').style.opacity='1';}
@@ -19,15 +32,15 @@ export function boot(){
  }
  function start(resume=false){
   state=resume?restore(read('checkpoint',null))||fresh():fresh();const pos=spawns[state.chapter];
-  p={x:pos[0],z:pos[1],yaw:0,pitch:-.035,bob:0};time=0;last=0;lastHud=-1;lastBump=-8;
+  p={x:pos[0],z:pos[1],yaw:0,pitch:-.035,bob:0};time=0;last=0;lastHud=-1;lastBump=-8;lastExpSave=-1;
   panel('play');persist();say('ПОЛЕВОЙ БЛОКНОТ',resume?'Запись найдена. Смотри задачу в левом верхнем углу.':'Впереди Кандидат, у жестяной остановки. Подойди и нажми E.');hud();
  }
  function finish(){
   const item=endings[state.end];if(!item)return;
   save('checkpoint',null);shelf=[...new Set([...shelf,state.end])];save('archive',shelf);
   $('stamp').textContent=item.stamp;$('end-title').textContent=item.title;$('end-text').textContent=item.text;
-  $('after').textContent=item.after+' '+(state.choice==='aid'?'На твоём блокноте остался рыжий след от ладони спасённого.':'На твоём блокноте остался номер сданного Светляка.');
-  $('collection').textContent='Личные записи: '+shelf.length+' из 3 исходов.';panel('end');
+  $('after').textContent=item.after+' '+(state.choice==='aid'?'На твоём блокноте остался рыжий след от ладони спасённого.':'На твоём блокноте остался номер сданного Светляка.')+(state.exp.contract&& !['witness','evacuated'].includes(state.end)?(state.exp.contract==='archive'?' Копия дела осталась в архиве.':' Бирка выхода осталась у Кандидата.'):'');
+  $('collection').textContent='Личные записи: '+shelf.length+' из '+Object.keys(endings).length+' исходов.';panel('end');
  }
  function use(onlyGauge=false){
   if(mode!=='play')return;hud();if(!nearest||onlyGauge&&nearest!=='gauge')return;
@@ -48,7 +61,7 @@ export function boot(){
   const bearing=((angle+Math.PI*3)%(Math.PI*2))-Math.PI;
   const direction=dist<2.8?'Рядом':Math.abs(bearing)>2.35?'Позади':bearing>.48?'Правее':bearing<-.48?'Левее':'Прямо';
   $('objective').textContent=task;$('where').textContent=direction+' · '+Math.round(dist)+' м';
-  $('fix').textContent='Х '+p.x.toFixed(1)+' · Z '+p.z.toFixed(1);$('radio').style.opacity=time>radioUntil?'0':'1';lastHud=time;
+  $('fix').textContent='Х '+p.x.toFixed(1)+' · Z '+p.z.toFixed(1);$('radio').style.opacity=time>radioUntil?'0':'1';lastHud=time;kitHud();
  }
  function tryMove(x,z){
   if(!game.open(x,z))return;
@@ -71,7 +84,7 @@ export function boot(){
  }
  function loop(ts){
   const dt=last?Math.min(.11,(ts-last)*.001):0;last=ts;
-  if(mode==='play'){time+=dt;move(dt);if(time-lastHud>.10)hud();}
+  if(mode==='play'){time+=dt;move(dt);if(expTick(state,dt,p,time)){p.x=0;p.z=9.3;p.bob=0;resetInputs();say('ПОЛЕВОЙ ПОСТ','Импульс погасил детектор. Ты снова у входа; незаписанные образцы вернулись в тайники. Сюжетный прогресс сохранён.');persist();hud();}if(state.chapter===1&&state.exp.active&&!state.exp.contract&&state.exp.away&&time-lastExpSave>2){persist();lastExpSave=time;}if(time-lastHud>.10)hud();}
   if(mode==='play'||ts-lastDraw>(mode==='intro'?70:210)){
    const anim=mode==='intro'?ts/1000:time;
    game.draw(p,state,anim,mode==='play');lastDraw=ts;
@@ -97,6 +110,6 @@ export function boot(){
  }
  $('pause').onclick=pause;$('resume').onclick=()=>{panel('play');hud();};$('use').onclick=()=>use();$('again').onclick=()=>start();
  $('start').onclick=()=>start();$('continue').onclick=()=>start(true);$('continue').hidden=!restore(read('checkpoint',null));
- $('load').textContent=shelf.length?'В блокноте: '+shelf.length+' из 3 исходов.':'';$('start').disabled=false;
+ $('load').textContent=shelf.length?'В блокноте: '+shelf.length+' из '+Object.keys(endings).length+' исходов.':'';$('start').disabled=false;
  requestAnimationFrame(loop);
 }
