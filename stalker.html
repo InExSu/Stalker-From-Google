@@ -143,6 +143,9 @@
   #term-desc { max-width:540px; line-height:1.55; margin:18px auto; white-space:pre-line; }
   #status { color:#e7bc70; font-size:12px; }
   button:disabled { opacity:.5; cursor:progress; }
+#overlay .level-links{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;max-width:min(620px,96%);width:100%;margin-top:8px;align-self:stretch}
+#overlay .level-links .menu-btn{margin:0;padding:13px 10px;text-align:left;white-space:normal;line-height:1.35}
+@media(max-width:550px){#overlay .level-links{gap:5px;width:100%;max-width:100%}#overlay .level-links .menu-btn{padding:9px 7px;font-size:10px}}
 </style>
 <style>
 body{font-family:monospace;background:#171813}
@@ -240,10 +243,11 @@ body:has(#mobile-controls[style*="display: block"]) #hud .panel{font-size:10px;p
     <button id="continue-btn" class="menu-btn" style="display:none">ПРОДОЛЖИТЬ · Х-9</button><small id="x9-locked" style="display:block;color:#a9b39a;margin:5px 0">Х-9 откроется после Периметра‑9</small>
     <button id="resume-btn" class="menu-btn" style="display:none">ВЕРНУТЬСЯ В ИГРУ</button>
   </div>
-  <div class="settings-row" aria-label="Выбор дополнительных уровней">
+  <div class="settings-row level-links" aria-label="Выбор дополнительных уровней">
     <a class="menu-btn sector-link" href="./Level%20-%20Blow%20it%20all%20to%20hell!/index.html">ИНСТИТУТ ПРИ ПОСЕЩЕНИИ: МУРАВЕЙНИК →</a>
     <a class="menu-btn sector-link" href="./Level%20-%20Blunt%20Bolt/index.html">ХИТРАЯ ГАЙКА ТУПОГО БОЛТА →</a>
     <a class="menu-btn sector-link" href="./Level%20-%20No%20time/index.html">НЕТ ВРЕМЕНИ ОБЪЯСНЯТЬ →</a>
+    <a class="menu-btn sector-link" href="./Level%20-%20Zed%20alive/index.html">ЗЕД ЖИВ →</a>
   </div>
   <div class="settings-row">
     <button class="menu-btn" id="toggle-gfx-btn">ГРАФИКА</button>
@@ -1799,7 +1803,7 @@ document.addEventListener('contextmenu', e => e.preventDefault());
 function finishGame(htmlText) {
 v_storage_Set('x9_save', '');
 document.getElementById('term-desc').innerHTML = htmlText;
-document.getElementById('term-buttons').innerHTML = `<a class="menu-btn sector-link" href="./Level%20-%20Blow%20it%20all%20to%20hell!/index.html">ДАЛЬШЕ: СЕКТОР «МУРАВЕЙНИК» →</a><a class="menu-btn sector-link" href="./Level%20-%20Blunt%20Bolt/index.html">ХИТРАЯ ГАЙКА ТУПОГО БОЛТА →</a><a class="menu-btn sector-link" href="./Level%20-%20No%20time/index.html">НЕТ ВРЕМЕНИ ОБЪЯСНЯТЬ →</a><button class="menu-btn" onclick="location.reload()">НАЧАТЬ ЗАНОВО</button>`;
+document.getElementById('term-buttons').innerHTML = `<a class="menu-btn sector-link" href="./Level%20-%20Blow%20it%20all%20to%20hell!/index.html">ДАЛЬШЕ: СЕКТОР «МУРАВЕЙНИК» →</a><a class="menu-btn sector-link" href="./Level%20-%20Blunt%20Bolt/index.html">ХИТРАЯ ГАЙКА ТУПОГО БОЛТА →</a><a class="menu-btn sector-link" href="./Level%20-%20No%20time/index.html">НЕТ ВРЕМЕНИ ОБЪЯСНЯТЬ →</a><a class="menu-btn sector-link" href="./Level%20-%20Zed%20alive/index.html">ЗЕД ЖИВ →</a><button class="menu-btn" onclick="location.reload()">НАЧАТЬ ЗАНОВО</button>`;
 }
 document.getElementById('btn-destroy').addEventListener('click', () => {
 playAnomalyZap();
