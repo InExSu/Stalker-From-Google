@@ -1,0 +1,1328 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>S.T.A.L.K.E.R. Web3D — Периметр-9 & Х-9 [FINAL RELEASE]</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; user-select: none; -webkit-user-select: none; touch-action: none; }
+  body { overflow: hidden; background: #030504; font-family: 'Courier New', monospace; color: #c8d6c3; }
+  canvas { display: block; }
+
+  #crt-overlay {
+    position: fixed; inset: 0; pointer-events: none; z-index: 2;
+    background:
+      radial-gradient(circle, transparent 58%, rgba(0, 0, 0, 0.8) 100%),
+      repeating-linear-gradient(0deg, rgba(0,0,0,0.13) 0px, rgba(0,0,0,0.13) 1px, transparent 1px, transparent 3px);
+  }
+
+  #hud {
+    position: fixed; inset: 0; pointer-events: none; z-index: 3;
+    display: flex; flex-direction: column; justify-content: space-between; padding: 14px;
+  }
+  #crosshair {
+    position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
+    width: 16px; height: 16px; pointer-events: none; z-index: 3;
+  }
+  #crosshair::before, #crosshair::after {
+    content: ''; position: absolute; background: rgba(180, 255, 180, 0.75);
+  }
+  #crosshair::before { top: 7px; left: 0; width: 16px; height: 2px; }
+  #crosshair::after { left: 7px; top: 0; width: 2px; height: 16px; }
+
+  .panel {
+    background: rgba(8, 12, 10, 0.86); border: 1px solid #3c4d3f;
+    padding: 10px 14px; max-width: 420px; box-shadow: 0 0 20px rgba(0,0,0,0.9);
+  }
+  #radar-wrap { display: flex; align-items: center; gap: 10px; }
+  #radar {
+    width: 104px; height: 104px; border-radius: 50%;
+    border: 2px solid #4d6b52; background: rgba(6, 14, 9, 0.9);
+    box-shadow: inset 0 0 15px rgba(40, 120, 60, 0.35); flex-shrink: 0;
+  }
+  #curator-box { border-color: #8f2d2d; color: #ff8c8c; max-width: 360px; }
+  #boss-hud {
+    position: fixed; top: 135px; left: 50%; transform: translateX(-50%);
+    width: 380px; max-width: 88vw; border-color: #7d3cff; background: rgba(12, 8, 22, 0.9);
+    display: none; text-align: center; z-index: 4;
+  }
+  #boss-bar-wrap { width: 100%; height: 10px; background: #1d1430; border: 1px solid #6b42c9; margin-top: 6px; }
+  #boss-bar { width: 100%; height: 100%; background: #9b59b6; transition: width 0.15s; }
+
+  #dialogue-box {
+    position: fixed; bottom: 130px; left: 50%; transform: translateX(-50%);
+    width: 580px; max-width: 90vw; border-color: #6b8e55; background: rgba(6, 10, 7, 0.94);
+    display: none; z-index: 6;
+  }
+  .bar-wrap { width: 180px; height: 9px; background: #1a221c; border: 1px solid #485e4c; margin-top: 4px; }
+  #hp-bar { width: 100%; height: 100%; background: #4caf50; transition: width 0.2s; }
+  #rad-bar { width: 0%; height: 100%; background: #e6b800; transition: width 0.1s; }
+
+  #interact-prompt, #pickup-msg, #surge-banner {
+    position: fixed; left: 50%; transform: translateX(-50%); z-index: 4;
+    background: rgba(0,0,0,0.9); padding: 7px 14px; font-size: 13px; text-align: center;
+  }
+  #interact-prompt { top: 57%; border: 1px solid #6ab04c; color: #a3ff8f; display: none; }
+  #pickup-msg { top: 22%; border: 1px solid #4da6ff; color: #99d6ff; opacity: 0; transition: opacity 0.4s; }
+  #surge-banner {
+    top: 15%; border: 2px solid #ff2a2a; color: #ff6666; font-weight: bold;
+    display: none; letter-spacing: 1px; box-shadow: 0 0 20px rgba(255,0,0,0.5);
+  }
+
+  /* --- СЕНСОРНОЕ УПРАВЛЕНИЕ ДЛЯ МОБИЛЬНЫХ --- */
+  #mobile-controls {
+    position: fixed; inset: 0; z-index: 5; pointer-events: none; display: none;
+  }
+  #joy-zone {
+    position: absolute; left: 0; bottom: 0; width: 45%; height: 65%; pointer-events: auto;
+  }
+  #look-zone {
+    position: absolute; right: 0; top: 0; width: 55%; height: 100%; pointer-events: auto;
+  }
+  #joy-base {
+    position: absolute; width: 116px; height: 116px; border-radius: 50%;
+    border: 2px solid rgba(140, 217, 115, 0.45); background: rgba(15, 25, 18, 0.35);
+    left: 36px; bottom: 90px; pointer-events: none;
+  }
+  #joy-knob {
+    position: absolute; width: 48px; height: 48px; border-radius: 50%;
+    background: rgba(140, 217, 115, 0.7); border: 2px solid #b8ff9e;
+    left: 32px; top: 32px; pointer-events: none;
+  }
+  .touch-btn {
+    position: absolute; pointer-events: auto; border-radius: 50%;
+    background: rgba(14, 22, 16, 0.78); border: 2px solid #59855e;
+    color: #b8ff9e; font-family: inherit; font-weight: bold;
+    display: flex; align-items: center; justify-content: center; text-align: center;
+    box-shadow: 0 0 14px rgba(0,0,0,0.8);
+  }
+  .touch-btn:active { background: rgba(65, 110, 72, 0.85); transform: scale(0.94); }
+  #btn-fire {
+    right: 26px; bottom: 92px; width: 78px; height: 78px; font-size: 14px;
+    border-color: #c0392b; color: #ff9e9e; background: rgba(45, 12, 12, 0.82);
+  }
+  #btn-bolt { right: 118px; bottom: 82px; width: 56px; height: 56px; font-size: 12px; }
+  #btn-wpn  { right: 112px; bottom: 152px; width: 56px; height: 56px; font-size: 11px; }
+  #btn-lamp { right: 34px; bottom: 184px; width: 54px; height: 54px; font-size: 11px; }
+  #btn-use  {
+    right: 182px; bottom: 115px; width: 64px; height: 64px; font-size: 12px;
+    border-color: #f1c40f; color: #ffeaa7; display: none;
+  }
+
+  #overlay, #terminal-ui {
+    position: fixed; inset: 0; background: rgba(3, 5, 4, 0.95);
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    z-index: 10; text-align: center; padding: 24px;
+  }
+  #terminal-ui { display: none; }
+  button.menu-btn {
+    background: #1c291e; color: #b8ff9e; border: 1px solid #59855e;
+    padding: 12px 22px; font-family: inherit; font-size: 14px; cursor: pointer; margin: 6px;
+    pointer-events: auto;
+  }
+  button.menu-btn:hover { background: #2d4230; }
+  .danger-btn { border-color: #a83232 !important; color: #ff9e9e !important; }
+  .secret-btn { border-color: #327ca8 !important; color: #9ee0ff !important; }
+  .settings-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: 8px; }
+
+  #damage-flash, #psi-flash {
+    position: fixed; inset: 0; pointer-events: none; z-index: 2; opacity: 0; transition: opacity 0.2s;
+  }
+  #damage-flash { background: radial-gradient(circle, transparent 50%, rgba(190, 0, 0, 0.7) 100%); }
+  #psi-flash { background: radial-gradient(circle, rgba(90, 40, 180, 0.25) 20%, rgba(130, 50, 255, 0.75) 100%); }
+
+  @media (max-width: 768px) {
+    .panel { padding: 7px 10px; font-size: 11px; }
+    #curator-box { display: none; }
+    #pc-hints { display: none; }
+    #radar { width: 82px; height: 82px; }
+    .bar-wrap { width: 135px; }
+  }
+</style>
+</head>
+<body>
+
+<div id="crt-overlay"></div>
+<div id="damage-flash"></div>
+<div id="psi-flash"></div>
+<div id="crosshair"></div>
+<div id="pickup-msg"></div>
+<div id="surge-banner">⚠ СБОЙ СИМУЛЯЦИИ КУРАТОРОВ! СПРЯЧЬСЯ ЗА УКРЫТИЕМ: <span id="surge-timer">6.0</span>с</div>
+<div id="interact-prompt">[E] ВЗАИМОДЕЙСТВОВАТЬ</div>
+
+<div id="boss-hud" class="panel">
+  <div style="color:#d2a8ff; font-weight:bold; letter-spacing:1px;">КОНТРОЛЁР СЕКТОРА Х-9 // ПСИ-СТРАЖ ЯДРА</div>
+  <div id="boss-bar-wrap"><div id="boss-bar"></div></div>
+</div>
+
+<div id="dialogue-box" class="panel">
+  <div style="color:#a3ff8f; font-weight:bold; margin-bottom:4px;">[СТАЛКЕР ШРАМ У КОСТРА]:</div>
+  <div id="dialogue-text" style="font-size:12px; line-height:1.5; color:#d5e3d0;"></div>
+</div>
+
+<div id="hud">
+  <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:12px;">
+    <div id="radar-wrap">
+      <canvas id="radar" width="124" height="124"></canvas>
+      <div class="panel">
+        <div id="level-title" style="color:#8cd973; font-weight:bold;">ЭТАП 1: ВЫШКА «ПЕРИМЕТР-9»</div>
+        <div id="quest-text" style="font-size:12px; margin-top:3px;">Прорвись к шлюзу бункера. Артефакт: <span id="art-status" style="color:#ff9e9e;">НЕТ</span></div>
+      </div>
+    </div>
+    <div id="curator-box" class="panel">
+      <div style="font-size:10px; letter-spacing:2px;">[ПЕРЕХВАТ КАНАЛА // КУРАТОР_ИИ]</div>
+      <div id="curator-msg" style="font-size:12px; margin-top:4px;">«Объект вошёл в сектор. Начинаем первый этап теста...»</div>
+    </div>
+  </div>
+
+  <div style="display:flex; justify-content:space-between; align-items:flex-end;">
+    <div class="panel">
+      <div style="font-size:12px;">ЗДОРОВЬЕ: <span id="hp-val">100</span>% &nbsp;|&nbsp; <span id="wpn-val" style="color:#a3ff8f;">[1] АК-74У</span></div>
+      <div class="bar-wrap"><div id="hp-bar"></div></div>
+      <div style="font-size:12px; margin-top:6px;">ДЕТЕКТОР: <span id="rad-val">ТИХО</span></div>
+      <div class="bar-wrap"><div id="rad-bar"></div></div>
+    </div>
+    <div id="pc-hints" class="panel" style="font-size:12px; line-height:1.6;">
+      <b>[WASD]</b> Ходьба &nbsp;|&nbsp; <b>[SHIFT]</b> Бег &nbsp;|&nbsp; <b>[1/2]</b> АК / Дробовик<br>
+      <b>[ЛКМ]</b> Огонь &nbsp;|&nbsp; <b>[ПКМ / G]</b> Болт &nbsp;|&nbsp; <b>[F]</b> Фонарь &nbsp;|&nbsp; <b>[E]</b> Действие
+    </div>
+  </div>
+</div>
+
+<!-- МОБИЛЬНОЕ СЕНСОРНОЕ УПРАВЛЕНИЕ -->
+<div id="mobile-controls">
+  <div id="look-zone"></div>
+  <div id="joy-zone">
+    <div id="joy-base"><div id="joy-knob"></div></div>
+  </div>
+  <div id="btn-fire" class="touch-btn">ОГОНЬ</div>
+  <div id="btn-bolt" class="touch-btn">БОЛТ</div>
+  <div id="btn-wpn" class="touch-btn">СТВОЛ</div>
+  <div id="btn-lamp" class="touch-btn">СВЕТ</div>
+  <div id="btn-use" class="touch-btn">[E]<br>ДЕЙСТВ.</div>
+</div>
+
+<div id="overlay">
+  <h1 style="color:#8cd973; letter-spacing:2px; margin-bottom:10px; font-size:22px;">S.T.A.L.K.E.R. // ПЕРИМЕТР-9 -> Х-9</h1>
+  <p style="max-width:560px; line-height:1.5; color:#9eb09a; margin-bottom:16px; font-size:13px;">
+    Полный 3D-рейд для ПК и смартфонов: пройди периметр у вышки, спустись в лабораторию Х-9,
+    одолей Контролёра в зале ядра и реши судьбу симуляции Кураторов ИИ.
+  </p>
+  <div>
+    <button id="start-btn" class="menu-btn">НОВАЯ ИГРА (ЭТАП 1)</button>
+Используйте код с осторожностью.
+ПРОДОЛЖИТЬ С Х-9
+
+
+ГРАФИКА: ВЫСОКОЕ (Bloom + Тени)
+СЕНСОРНЫЕ КНОПКИ: АВТО
+
+ЦЕНТРАЛЬНОЕ ЯДРО ЛАБОРАТОРИИ Х-9
+Синтетический голос: «Контролёр повержен, защита ядра снята. Ты прошёл весь полигон.
+Выбирай финал симуляции Зоны».
+1. УНИЧТОЖИТЬ ЯДРО (Свобода Зоны)
+2. СТАТЬ НОВЫМ КУРАТОРОМ
+3. ПЕРЕПРОШИТЬ ЧЕРЕЗ «ВСПЫШКУ»
+
+
+{
+"imports": {
+"three": "https://unpkg.com",
+"three/addons/": "https://unpkg.com"
+}
+}
+import * as THREE from 'three';
+import { PointerLockControls } from 'three/addons/controls/PointerLockControls.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+// --- НАСТРОЙКИ УПРАВЛЕНИЯ И КАЧЕСТВА ГРАФИКИ ---
+let isMobileMode = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0) || window.innerWidth <= 820;
+const touchBtnToggle = document.getElementById('toggle-touch-btn');
+touchBtnToggle.textContent = СЕНСОРНЫЕ КНОПКИ: ${isMobileMode ? 'ВКЛ' : 'ВЫКЛ'};
+touchBtnToggle.addEventListener('click', () => {
+isMobileMode = !isMobileMode;
+touchBtnToggle.textContent = СЕНСОРНЫЕ КНОПКИ: ${isMobileMode ? 'ВКЛ' : 'ВЫКЛ'};
+});
+const savedGfx = localStorage.getItem('stalker_gfx');
+let highQuality = savedGfx !== null ? (savedGfx === 'high') : !isMobileMode;
+// --- ПРОЦЕДУРНЫЕ ТЕКСТУРЫ ---
+function makeNoiseTexture(baseHex, speckHex, repeatX, repeatY, isRoughness = false) {
+const c = document.createElement('canvas');
+c.width = 256; c.height = 256;
+const ctx = c.getContext('2d');
+ctx.fillStyle = baseHex;
+ctx.fillRect(0, 0, 256, 256);
+for (let i = 0; i < 4500; i++) {
+const x = Math.random() * 256, y = Math.random() * 256, s = 1 + Math.random() * 3;
+ctx.fillStyle = Math.random() > 0.5 ? speckHex : 'rgba(0,0,0,0.25)';
+ctx.fillRect(x, y, s, s);
+}
+if (isRoughness) {
+for (let i = 0; i < 10; i++) {
+ctx.beginPath();
+ctx.arc(Math.random() * 256, Math.random() * 256, 18 + Math.random() * 30, 0, Math.PI * 2);
+ctx.fillStyle = 'rgba(12, 12, 12, 0.8)';
+ctx.fill();
+}
+}
+const tex = new THREE.CanvasTexture(c);
+tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+tex.repeat.set(repeatX, repeatY);
+return tex;
+}
+const groundTex = makeNoiseTexture('#181f17', 'rgba(55, 70, 50, 0.25)', 28, 28);
+const asphaltTex = makeNoiseTexture('#252927', 'rgba(80, 85, 82, 0.25)', 2, 24);
+const asphaltRough = makeNoiseTexture('#c8c8c8', 'rgba(180,180,180,0.3)', 2, 24, true);
+const concreteTex = makeNoiseTexture('#383d3a', 'rgba(20, 22, 21, 0.35)', 2, 2);
+const labTileTex = makeNoiseTexture('#242c29', 'rgba(60, 80, 72, 0.3)', 12, 20);
+// --- ЗВУКОВОЙ СИНТЕЗАТОР ---
+const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+let droneStarted = false;
+function startAmbientDrone() {
+if (audioCtx.state === 'suspended') audioCtx.resume();
+if (droneStarted) return;
+droneStarted = true;
+const osc = audioCtx.createOscillator();
+const gain = audioCtx.createGain();
+osc.type = 'sawtooth';
+osc.frequency.value = 42;
+const filter = audioCtx.createBiquadFilter();
+filter.type = 'lowpass';
+filter.frequency.value = 110;
+gain.gain.value = 0.05;
+osc.connect(filter); filter.connect(gain); gain.connect(audioCtx.destination);
+osc.start();
+}
+function playTone(freq, type, duration, vol = 0.15) {
+if (audioCtx.state === 'suspended') audioCtx.resume();
+const osc = audioCtx.createOscillator();
+const gain = audioCtx.createGain();
+osc.type = type;
+osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+osc.connect(gain); gain.connect(audioCtx.destination);
+osc.start(); osc.stop(audioCtx.currentTime + duration);
+}
+const guitarNotes = [110, 164.81, 220, 261.63, 246.94, 220, 164.81, 130.81];
+let noteIdx = 0;
+function playGuitarNote(volScale) {
+if (volScale <= 0.02) return;
+const freq = guitarNotes[noteIdx % guitarNotes.length];
+noteIdx++;
+playTone(freq, 'triangle', 1.4, 0.09 * volScale);
+}
+function playShot(isShotgun) {
+if (isShotgun) {
+playTone(95, 'sawtooth', 0.25, 0.32);
+playTone(42, 'square', 0.32, 0.35);
+} else {
+playTone(155, 'sawtooth', 0.14, 0.22);
+playTone(58, 'square', 0.2, 0.26);
+}
+}
+function playAnomalyZap() {
+playTone(680, 'sawtooth', 0.35, 0.22);
+playTone(185, 'square', 0.4, 0.18);
+}
+// --- СЦЕНА, КАМЕРА, РЕНДЕРЕР И BLOOM ---
+const baseFogColor = new THREE.Color(0x060a08);
+const surgeFogColor = new THREE.Color(0x2b0707);
+const labFogColor = new THREE.Color(0x040807);
+const scene = new THREE.Scene();
+scene.background = baseFogColor.clone();
+scene.fog = new THREE.FogExp2(0x060a08, 0.029);
+const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.1, 160);
+camera.rotation.order = 'YXZ';
+const renderer = new THREE.WebGLRenderer({ antialias: highQuality, powerPreference: 'high-performance' });
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ReinhardToneMapping;
+document.body.appendChild(renderer.domElement);
+const composer = new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene, camera));
+const bloomPass = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.95, 0.45, 0.72);
+composer.addPass(bloomPass);
+const hemiLight = new THREE.HemisphereLight(0x33473e, 0x0a0f0c, 0.38);
+scene.add(hemiLight);
+const flashlight = new THREE.SpotLight(0xfff2cf, 28, 48, Math.PI / 5.5, 0.5, 1.15);
+camera.add(flashlight);
+camera.add(flashlight.target);
+flashlight.target.position.set(0, 0, -1);
+scene.add(camera);
+// Пепел в воздухе
+const ashCount = 220;
+const ashGeo = new THREE.BufferGeometry();
+const ashPositions = new Float32Array(ashCount * 3);
+for (let i = 0; i < ashCount * 3; i += 3) {
+ashPositions[i] = (Math.random() - 0.5) * 60;
+ashPositions[i + 1] = 0.2 + Math.random() * 6;
+ashPositions[i + 2] = -40 + Math.random() * 85;
+}
+ashGeo.setAttribute('position', new THREE.BufferAttribute(ashPositions, 3));
+const ashParticles = new THREE.Points(ashGeo, new THREE.PointsMaterial({ color: 0x8ea38b, size: 0.06, transparent: true, opacity: 0.5 }));
+scene.add(ashParticles);
+// Функция применения пресета графики (Высокое / Низкое)
+const gfxBtn = document.getElementById('toggle-gfx-btn');
+function applyGraphicsQuality() {
+renderer.setPixelRatio(highQuality ? Math.min(window.devicePixelRatio, 2) : 1);
+renderer.shadowMap.enabled = highQuality;
+flashlight.castShadow = highQuality;
+ashParticles.visible = highQuality;
+document.getElementById('crt-overlay').style.display = highQuality ? 'block' : 'none';
+renderer.shadowMap.needsUpdate = true;
+localStorage.setItem('stalker_gfx', highQuality ? 'high' : 'low');
+gfxBtn.textContent = highQuality
+? 'ГРАФИКА: ВЫСОКОЕ (Bloom + Тени)'
+: 'ГРАФИКА: НИЗКОЕ (Макс. FPS)';
+}
+applyGraphicsQuality();
+gfxBtn.addEventListener('click', () => {
+highQuality = !highQuality;
+applyGraphicsQuality();
+});
+// --- ОРУЖИЕ И ДЕТЕКТОР ---
+let currentWeapon = 1;
+const gunGroup = new THREE.Group();
+const gunMetal = new THREE.MeshStandardMaterial({ color: 0x1a1e1c, metalness: 0.85, roughness: 0.28 });
+const gunWood = new THREE.MeshStandardMaterial({ color: 0x452815, roughness: 0.75 });
+const receiver = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.09, 0.45), gunMetal);
+receiver.position.set(0.27, -0.22, -0.38);
+const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.018, 0.36, 8), gunMetal);
+barrel.rotation.x = Math.PI / 2;
+barrel.position.set(0.27, -0.20, -0.72);
+const handguard = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.065, 0.22), gunWood);
+handguard.position.set(0.27, -0.21, -0.58);
+const mag = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.16, 0.07), gunMetal);
+mag.rotation.x = 0.25;
+mag.position.set(0.27, -0.31, -0.44);
+const muzzleFlash = new THREE.PointLight(0xffaa33, 0, 9);
+muzzleFlash.position.set(0.27, -0.20, -0.92);
+gunGroup.add(receiver, barrel, handguard, mag, muzzleFlash);
+const detector = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.04, 0.17), new THREE.MeshStandardMaterial({ color: 0x263025, roughness: 0.6 }));
+detector.position.set(-0.31, -0.25, -0.38);
+const detScreen = new THREE.Mesh(new THREE.PlaneGeometry(0.085, 0.10), new THREE.MeshBasicMaterial({ color: 0x1a4d1a }));
+detScreen.rotation.x = -Math.PI / 2;
+detScreen.position.set(-0.31, -0.228, -0.38);
+gunGroup.add(detector, detScreen);
+camera.add(gunGroup);
+function switchWeapon(num) {
+currentWeapon = num;
+if (num === 1) {
+mag.visible = true;
+barrel.scale.set(1, 1, 1);
+handguard.material.color.setHex(0x452815);
+document.getElementById('wpn-val').textContent = '[1] АК-74У';
+} else {
+mag.visible = false;
+barrel.scale.set(1.6, 1.15, 1.6);
+handguard.material.color.setHex(0x222222);
+document.getElementById('wpn-val').textContent = '[2] ДРОБОВИК';
+}
+playTone(300, 'square', 0.08, 0.1);
+}
+// --- КОНТЕЙНЕР УРОВНЯ ---
+const levelGroup = new THREE.Group();
+scene.add(levelGroup);
+let colliders = [];
+let coverMeshes = [];
+let anomalies = [];
+let medkits = [];
+let enemies = [];
+let labLights = [];
+let interactTarget = null;
+let fireLight = null;
+const firePos = new THREE.Vector3(-4, 0, 32);
+let allyMesh = null;
+let artifactMesh = null;
+let beaconLight = null;
+let boss = null;
+const blockMat = new THREE.MeshStandardMaterial({ map: concreteTex, roughness: 0.85 });
+const crateMat = new THREE.MeshStandardMaterial({ color: 0x3b2f23, roughness: 0.9 });
+function addProp(w, h, d, x, z, mat = blockMat, yOffset = 0) {
+const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+mesh.position.set(x, yOffset + h / 2, z);
+mesh.castShadow = highQuality;
+mesh.receiveShadow = highQuality;
+levelGroup.add(mesh);
+coverMeshes.push(mesh);
+colliders.push({ minX: x - w / 2 - 0.45, maxX: x + w / 2 + 0.45, minZ: z - d / 2 - 0.45, maxZ: z + d / 2 + 0.45 });
+return mesh;
+}
+function addAnomaly(x, z) {
+const ring = new THREE.Mesh(
+new THREE.RingGeometry(0.4, 2.2, 24),
+new THREE.MeshBasicMaterial({ color: 0x55b5ff, side: THREE.DoubleSide, transparent: true, opacity: 0.35 })
+);
+ring.rotation.x = -Math.PI / 2;
+ring.position.set(x, 0.05, z);
+const boltPts = [new THREE.Vector3(0, 0.1, 0), new THREE.Vector3(0.3, 0.9, 0.2), new THREE.Vector3(-0.2, 1.6, -0.2), new THREE.Vector3(0, 2.3, 0)];
+const arcLine = new THREE.Line(new THREE.BufferGeometry().setFromPoints(boltPts), new THREE.LineBasicMaterial({ color: 0x99ddff }));
+arcLine.position.set(x, 0, z);
+const light = new THREE.PointLight(0x3399ff, 2, 11);
+light.position.set(x, 1.2, z);
+levelGroup.add(ring, arcLine, light);
+anomalies.push({ mesh: ring, arc: arcLine, light, pos: new THREE.Vector3(x, 0, z), cooldown: 0 });
+}
+function addMedkit(x, z) {
+const box = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.25, 0.35), new THREE.MeshBasicMaterial({ color: 0x44ff66 }));
+box.position.set(x, 0.35, z);
+levelGroup.add(box);
+medkits.push(box);
+}
+function createEnemy(x, z, type = 'stalker') {
+const group = new THREE.Group();
+let maxHp = 100;
+if (type === 'stalker') {
+const bodyMat = new THREE.MeshStandardMaterial({ color: 0x26292e, roughness: 0.8 });
+const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.36, 0.95, 4, 8), bodyMat);
+torso.position.y = 0.95; torso.castShadow = highQuality;
+const visor = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.13, 0.18), new THREE.MeshBasicMaterial({ color: 0xff3333 }));
+visor.position.set(0, 1.50, 0.28);
+const rifle = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.09, 0.65), new THREE.MeshStandardMaterial({ color: 0x151515, metalness: 0.8 }));
+rifle.position.set(0.32, 1.05, 0.35);
+group.add(torso, visor, rifle);
+} else if (type === 'snork') {
+maxHp = 85;
+const mutantMat = new THREE.MeshStandardMaterial({ color: 0x3b332b, roughness: 0.9 });
+const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.34, 0.7, 4, 8), mutantMat);
+body.rotation.x = 0.65; body.position.y = 0.65; body.castShadow = highQuality;
+const mask = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 0.25, 8), new THREE.MeshBasicMaterial({ color: 0xffaa00 }));
+mask.position.set(0, 0.92, 0.45);
+group.add(body, mask);
+} else if (type === 'controller') {
+maxHp = 450;
+const coatMat = new THREE.MeshStandardMaterial({ color: 0x2c243b, roughness: 0.9 });
+const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.52, 1.25, 4, 8), coatMat);
+body.position.y = 1.15; body.castShadow = highQuality;
+const head = new THREE.Mesh(new THREE.SphereGeometry(0.36, 10, 10), new THREE.MeshStandardMaterial({ color: 0x6e5a7d, roughness: 0.7 }));
+head.position.set(0, 2.05, 0.08);
+const psiAura = new THREE.Mesh(new THREE.TorusGeometry(0.65, 0.03, 8, 24), new THREE.MeshBasicMaterial({ color: 0xa855f7 }));
+psiAura.rotation.x = Math.PI / 2; psiAura.position.y = 2.05;
+group.add(body, head, psiAura);
+}
+group.position.set(x, 0, z);
+levelGroup.add(group);
+const obj = {
+mesh: group, type, hp: maxHp, maxHp,
+shootTimer: type === 'controller' ? 3.5 : (1 + Math.random() * 1.5),
+aggressive: type !== 'stalker'
+};
+enemies.push(obj);
+if (type === 'controller') boss = obj;
+return obj;
+}
+function clearLevel() {
+while (levelGroup.children.length > 0) levelGroup.remove(levelGroup.children[0]);
+colliders = []; coverMeshes = []; anomalies = []; medkits = []; enemies = []; labLights = [];
+fireLight = null; allyMesh = null; artifactMesh = null; beaconLight = null; boss = null;
+document.getElementById('boss-hud').style.display = 'none';
+}
+// --- СОСТОЯНИЕ ИГРЫ ---
+let currentStage = 1;
+let hp = 100;
+let hasArtifact = false;
+let surgeTriggered = false;
+let surgeActive = false;
+let surgeTimer = 6.0;
+let bounds = { minX: -35, maxX: 35, minZ: -32, maxZ: 42 };
+function saveProgress() {
+localStorage.setItem('stalker_x9_save', JSON.stringify({ stage: currentStage, hp, hasArtifact }));
+}
+// --- ЭТАП 1: ВЫШКА «ПЕРИМЕТР-9» ---
+function buildStage1() {
+clearLevel();
+currentStage = 1;
+surgeTriggered = false; surgeActive = false; surgeTimer = 6.0;
+bounds = { minX: -35, maxX: 35, minZ: -32, maxZ: 42 };
+camera.position.set(0, 1.7, 36);
+camera.rotation.set(0, 0, 0);
+hemiLight.intensity = 0.38;
+scene.fog.density = 0.029;
+document.getElementById('level-title').textContent = 'ЭТАП 1: ВЫШКА «ПЕРИМЕТР-9»';
+document.getElementById('quest-text').innerHTML = Прорвись к шлюзу бункера. Артефакт: <span id="art-status" style="color:${hasArtifact ? '#66e0ff' : '#ff9e9e'}">${hasArtifact ? '«ВСПЫШКА»' : 'НЕТ'}</span>;
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(160, 160), new THREE.MeshStandardMaterial({ map: groundTex, roughness: 0.95 }));
+ground.rotation.x = -Math.PI / 2; ground.receiveShadow = highQuality;
+levelGroup.add(ground);
+const road = new THREE.Mesh(new THREE.PlaneGeometry(7.5, 86), new THREE.MeshStandardMaterial({ map: asphaltTex, roughnessMap: asphaltRough, roughness: 0.85, metalness: 0.15 }));
+road.rotation.x = -Math.PI / 2; road.position.set(0, 0.02, -4); road.receiveShadow = highQuality;
+levelGroup.add(road);
+fireLight = new THREE.PointLight(0xff6a1a, 11, 18);
+fireLight.position.set(-4, 0.9, 32);
+const fireLogs = new THREE.Mesh(new THREE.ConeGeometry(0.5, 0.55, 6), new THREE.MeshBasicMaterial({ color: 0xff6600 }));
+fireLogs.position.set(-4, 0.27, 32);
+levelGroup.add(fireLight, fireLogs);
+allyMesh = new THREE.Group();
+const bodyMat = new THREE.MeshStandardMaterial({ color: 0x3b4735, roughness: 0.8 });
+const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.36, 0.95, 4, 8), bodyMat); torso.position.y = 0.95;
+const visor = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.13, 0.18), new THREE.MeshBasicMaterial({ color: 0x66ff66 })); visor.position.set(0, 1.50, 0.28);
+allyMesh.add(torso, visor);
+allyMesh.position.set(-5.5, 0, 31);
+allyMesh.lookAt(0, 0, 36);
+levelGroup.add(allyMesh);
+addProp(3.6, 1.9, 0.7, -4.8, 22);
+addProp(3.6, 1.9, 0.7,  4.8, 14);
+addProp(1.8, 1.5, 1.8, -3.2,  4, crateMat);
+addProp(4.2, 2.2, 0.7,  4.2, -6);
+addProp(4.2, 2.2, 0.7, -4.2, -16);
+addProp(2.0, 1.6, 2.0,  3.2, -24, crateMat);
+const trunkMat = new THREE.MeshStandardMaterial({ color: 0x1a140f });
+const crownMat = new THREE.MeshStandardMaterial({ color: 0x101c13 });
+for (let i = 0; i < 46; i++) {
+const side = i % 2 === 0 ? 1 : -1;
+const x = side * (11 + Math.random() * 28), z = -45 + Math.random() * 90;
+const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.4, 4, 6), trunkMat); trunk.position.set(x, 2, z);
+const crown = new THREE.Mesh(new THREE.ConeGeometry(2.2, 7, 7), crownMat); crown.position.set(x, 6.5, z);
+levelGroup.add(trunk, crown);
+}
+addProp(10, 4.5, 8, 0, -38, blockMat);
+const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 1.4, 26, 6), new THREE.MeshStandardMaterial({ color: 0x2b201c, wireframe: true }));
+mast.position.set(0, 17, -38);
+const beaconMesh = new THREE.Mesh(new THREE.SphereGeometry(0.5), new THREE.MeshBasicMaterial({ color: 0xff2222 }));
+beaconMesh.position.set(0, 30, -38);
+beaconLight = new THREE.PointLight(0xff1e1e, 16, 40);
+beaconLight.position.set(0, 29, -38);
+levelGroup.add(mast, beaconMesh, beaconLight);
+const hatch = new THREE.Mesh(new THREE.BoxGeometry(1.8, 2.2, 0.8), new THREE.MeshStandardMaterial({ color: 0x1d2622, metalness: 0.7 }));
+hatch.position.set(0, 1.1, -33.4);
+const hatchLight = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 0.5), new THREE.MeshBasicMaterial({ color: 0x44ff66 }));
+hatchLight.position.set(0, 1.6, -32.98);
+levelGroup.add(hatch, hatchLight);
+interactTarget = { pos: new THREE.Vector3(0, 1.5, -33.0), type: 'hatch' };
+[[-2.2, 20], [2.4, 10], [-3.2, -1], [2.8, -11], [-1.5, -21]].forEach(([x, z]) => addAnomaly(x, z));
+[[-4.8, 20.8], [4.2, -7.2], [-4.2, -17.2]].forEach(([x, z]) => addMedkit(x, z));
+if (!hasArtifact) {
+artifactMesh = new THREE.Mesh(new THREE.OctahedronGeometry(0.32, 0), new THREE.MeshBasicMaterial({ color: 0x66e0ff }));
+artifactMesh.position.set(-3.2, 0.85, -1);
+levelGroup.add(artifactMesh);
+}
+[[-4.0, 11], [3.5, 6], [-3.5, -10], [4.0, -18], [-2.5, -28], [2.5, -28]].forEach(([x, z]) => createEnemy(x, z, 'stalker'));
+}
+// --- ЭТАП 2: ПОДЗЕМНАЯ ЛАБОРАТОРИЯ Х-9 И БОСС-КОНТРОЛЁР ---
+function buildStage2() {
+clearLevel();
+currentStage = 2;
+surgeActive = false;
+document.getElementById('surge-banner').style.display = 'none';
+bounds = { minX: -9.2, maxX: 9.2, minZ: -44, maxZ: 24 };
+camera.position.set(0, 1.7, 21);
+camera.rotation.set(0, 0, 0);
+hemiLight.intensity = 0.14;
+scene.background = labFogColor.clone();
+scene.fog.color.copy(labFogColor);
+scene.fog.density = 0.036;
+document.getElementById('level-title').textContent = 'ЭТАП 2: ЛАБОРАТОРИЯ Х-9';
+document.getElementById('quest-text').innerHTML = Уничтожь Контролёра и отключи Ядро. Артефакт: <span style="color:${hasArtifact ? '#66e0ff' : '#ff9e9e'}">${hasArtifact ? '«ВСПЫШКА»' : 'НЕТ'}</span>;
+document.getElementById('curator-msg').textContent = '«Ты в секторе Х-9. Активирую Стража Ядра — посмотрим, выдержит ли твой рассудок!»';
+playTone(120, 'sawtooth', 0.8, 0.25);
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(20, 72), new THREE.MeshStandardMaterial({ map: labTileTex, roughness: 0.7 }));
+floor.rotation.x = -Math.PI / 2; floor.position.set(0, 0, -10); floor.receiveShadow = highQuality;
+const ceiling = new THREE.Mesh(new THREE.PlaneGeometry(20, 72), new THREE.MeshStandardMaterial({ map: concreteTex, roughness: 0.9 }));
+ceiling.rotation.x = Math.PI / 2; ceiling.position.set(0, 4.4, -10);
+levelGroup.add(floor, ceiling);
+addProp(1, 4.4, 72, -10.2, -10);
+addProp(1, 4.4, 72,  10.2, -10);
+addProp(21, 4.4, 1, 0, 25);
+addProp(21, 4.4, 1, 0, -46);
+addProp(2.2, 4.4, 2.2, -4.5, 10);
+addProp(2.2, 4.4, 2.2,  4.5, 10);
+addProp(3.5, 1.5, 1.0, -3.5, -2, crateMat);
+addProp(3.5, 1.5, 1.0,  3.5, -12, crateMat);
+addProp(2.2, 4.4, 2.2, -4.5, -24);
+addProp(2.2, 4.4, 2.2,  4.5, -24);
+[14, 0, -14, -28].forEach((z, idx) => {
+const bulb = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.12, 0.35), new THREE.MeshBasicMaterial({ color: 0xaad4cc }));
+bulb.position.set(0, 4.3, z);
+const pLight = new THREE.PointLight(0x88ccbb, 7, 16);
+pLight.position.set(0, 3.8, z);
+levelGroup.add(bulb, pLight);
+labLights.push({ bulb, pLight, flicker: idx % 2 === 1 });
+});
+addProp(3.2, 2.4, 2.2, 0, -41, blockMat);
+const coreCylinder = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 0.8, 3.8, 12), new THREE.MeshBasicMaterial({ color: 0xff2a2a, wireframe: true }));
+coreCylinder.position.set(0, 2.1, -41);
+const coreLight = new THREE.PointLight(0xff2222, 18, 22);
+coreLight.position.set(0, 2.5, -39.5);
+levelGroup.add(coreCylinder, coreLight);
+interactTarget = { pos: new THREE.Vector3(0, 1.5, -39.2), type: 'core' };
+addAnomaly(0, 6);
+addAnomaly(-3.8, -8);
+addAnomaly(3.8, -18);
+addMedkit(-6.5, 10);
+addMedkit(6.5, -12);
+addMedkit(0, -24);
+createEnemy(-3, 4, 'snork');
+createEnemy(3, -1, 'snork');
+createEnemy(-5, -15, 'stalker');
+createEnemy(5, -15, 'stalker');
+createEnemy(0, -34, 'controller');
+saveProgress();
+showNotice('АВТОСОХРАНЕНИЕ: ЛАБОРАТОРИЯ Х-9');
+}
+// --- БИОРАДАР ---
+const radarCanvas = document.getElementById('radar');
+const rCtx = radarCanvas.getContext('2d');
+function drawRadar(elapsed) {
+const w = radarCanvas.width, h = radarCanvas.height, cx = w / 2, cy = h / 2;
+rCtx.clearRect(0, 0, w, h);
+rCtx.strokeStyle = 'rgba(77, 130, 88, 0.35)';
+rCtx.lineWidth = 1;
+[20, 40, 58].forEach(r => { rCtx.beginPath(); rCtx.arc(cx, cy, r, 0, Math.PI * 2); rCtx.stroke(); });
+const sweep = (elapsed * 2.5) % (Math.PI * 2);
+rCtx.beginPath();
+rCtx.moveTo(cx, cy);
+rCtx.arc(cx, cy, 60, sweep, sweep + 0.45);
+rCtx.closePath();
+rCtx.fillStyle = 'rgba(100, 255, 130, 0.14)';
+rCtx.fill();
+const dir = new THREE.Vector3();
+camera.getWorldDirection(dir);
+const yaw = Math.atan2(dir.x, dir.z);
+function projectPoint(wx, wz) {
+const dx = wx - camera.position.x;
+const dz = wz - camera.position.z;
+const rx = -(dx * Math.cos(yaw) - dz * Math.sin(yaw));
+const rz = -(dx * Math.sin(yaw) + dz * Math.cos(yaw));
+const scale = 1.65;
+let px = rx * scale, py = rz * scale;
+const dist = Math.hypot(px, py);
+if (dist > 56) { px = (px / dist) * 56; py = (py / dist) * 56; }
+return [cx + px, cy + py];
+}
+anomalies.forEach(a => {
+const [px, py] = projectPoint(a.pos.x, a.pos.z);
+rCtx.fillStyle = '#4da6ff';
+rCtx.beginPath(); rCtx.arc(px, py, 2.5, 0, Math.PI * 2); rCtx.fill();
+});
+if (interactTarget) {
+const [tx, ty] = projectPoint(interactTarget.pos.x, interactTarget.pos.z);
+rCtx.fillStyle = '#66ff66';
+rCtx.fillRect(tx - 3, ty - 3, 6, 6);
+}
+enemies.forEach(en => {
+const [ex, ey] = projectPoint(en.mesh.position.x, en.mesh.position.z);
+rCtx.fillStyle = en.type === 'controller' ? '#c084fc' : (en.type === 'snork' ? '#ffaa33' : '#ff3b3b');
+rCtx.beginPath(); rCtx.arc(ex, ey, en.type === 'controller' ? 4.5 : 3, 0, Math.PI * 2); rCtx.fill();
+});
+rCtx.fillStyle = '#ffffff';
+rCtx.beginPath();
+rCtx.moveTo(cx, cy - 5); rCtx.lineTo(cx - 3.5, cy + 4); rCtx.lineTo(cx + 3.5, cy + 4);
+rCtx.closePath(); rCtx.fill();
+}
+// --- БОЛТЫ, ТРАССЕРЫ, ИСКРЫ ---
+const bolts = [];
+const boltGeo = new THREE.CylinderGeometry(0.03, 0.03, 0.16, 6);
+const boltMat = new THREE.MeshStandardMaterial({ color: 0xa6a6a6, metalness: 0.9, roughness: 0.2 });
+function throwBolt() {
+const bolt = new THREE.Mesh(boltGeo, boltMat);
+bolt.position.copy(camera.position);
+const dir = new THREE.Vector3();
+camera.getWorldDirection(dir);
+bolt.position.addScaledVector(dir, 0.6);
+levelGroup.add(bolt);
+bolts.push({ mesh: bolt, vel: dir.multiplyScalar(16).add(new THREE.Vector3(0, 3.5, 0)), life: 6 });
+}
+const tracers = [];
+function spawnTracer(start, end, colorHex) {
+const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([start, end]), new THREE.LineBasicMaterial({ color: colorHex }));
+scene.add(line);
+tracers.push({ line, life: 0.09 });
+}
+const sparks = [];
+function spawnSparks(pos, colorHex = 0xffcc44) {
+const count = highQuality ? 8 : 3;
+for (let i = 0; i < count; i++) {
+const p = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 0.06), new THREE.MeshBasicMaterial({ color: colorHex }));
+p.position.copy(pos);
+scene.add(p);
+sparks.push({
+mesh: p,
+vel: new THREE.Vector3((Math.random() - 0.5) * 6, Math.random() * 4, (Math.random() - 0.5) * 6),
+life: 0.35
+});
+}
+}
+// --- ОБЩИЕ ФУНКЦИИ ДЕЙСТВИЙ ---
+const controls = new PointerLockControls(camera, document.body);
+const overlay = document.getElementById('overlay');
+const terminalUI = document.getElementById('terminal-ui');
+const mobileControlsEl = document.getElementById('mobile-controls');
+let gameActive = false;
+let dialogueStep = 0;
+const allyLines = [
+'«Слышишь треск? На вышке впереди шлюз в лабораторию Х-9. Кураторы сидят там, под землёй, под охраной Контролёра.»',
+'«Переключись на дробовик [2] — внизу водятся снорки, а против Контролёра прячься за колоннами, когда он начнёт тянуть рассудок!»'
+];
+function showNotice(text) {
+const el = document.getElementById('pickup-msg');
+el.textContent = text;
+el.style.opacity = '1';
+setTimeout(() => el.style.opacity = '0', 2600);
+}
+const raycaster = new THREE.Raycaster();
+function fireSingleRay(spreadX, spreadY, damage, maxDist) {
+raycaster.setFromCamera(new THREE.Vector2(spreadX, spreadY), camera);
+const enemyParts = enemies.map(en => en.mesh.children[0]);
+const targets = [...enemyParts, ...coverMeshes];
+const hits = raycaster.intersectObjects(targets);
+const muzzleWorld = new THREE.Vector3();
+muzzleFlash.getWorldPosition(muzzleWorld);
+if (hits.length > 0 && hits[0].distance < maxDist) {
+const hit = hits[0];
+spawnTracer(muzzleWorld, hit.point, 0xffdd77);
+spawnSparks(hit.point, 0xffaa33);
+const hitParent = hit.object.parent;
+const enemy = enemies.find(en => en.mesh === hitParent);
+if (enemy) {
+enemy.hp -= damage;
+hitParent.children[0].material.emissive.setHex(0x660000);
+setTimeout(() => { if (enemy.hp > 0) hitParent.children[0].material.emissive.setHex(0x000000); }, 100);
+if (enemy.type === 'controller') {
+document.getElementById('boss-bar').style.width = Math.max(0, (enemy.hp / enemy.maxHp) * 100) + '%';
+}
+if (enemy.hp <= 0) {
+if (enemy.type === 'controller') {
+boss = null;
+document.getElementById('boss-hud').style.display = 'none';
+showNotice('КОНТРОЛЁР УНИЧТОЖЕН! ДОСТУП К ЯДРУ КУРАТОРОВ ОТКРЫТ.');
+playTone(480, 'sine', 0.5, 0.25);
+}
+levelGroup.remove(enemy.mesh);
+enemies.splice(enemies.indexOf(enemy), 1);
+}
+}
+} else {
+const farPt = raycaster.ray.origin.clone().addScaledVector(raycaster.ray.direction, maxDist);
+spawnTracer(muzzleWorld, farPt, 0xffdd77);
+}
+}
+function triggerShoot() {
+if (!gameActive) return;
+const isShotgun = currentWeapon === 2;
+playShot(isShotgun);
+muzzleFlash.intensity = isShotgun ? 22 : 15;
+gunGroup.position.z = isShotgun ? 0.14 : 0.08;
+setTimeout(() => { muzzleFlash.intensity = 0; gunGroup.position.z = 0; }, 80);
+if (isShotgun) {
+for (let i = 0; i < 6; i++) {
+fireSingleRay((Math.random() - 0.5) * 0.12, (Math.random() - 0.5) * 0.12, 24, 24);
+}
+} else {
+fireSingleRay(0, 0, 50, 65);
+}
+}
+function triggerInteract() {
+if (!gameActive) return;
+if (allyMesh && camera.position.distanceTo(allyMesh.position) < 3.6) {
+const box = document.getElementById('dialogue-box');
+box.style.display = 'block';
+document.getElementById('dialogue-text').textContent = allyLines[dialogueStep % allyLines.length];
+dialogueStep++;
+playTone(220, 'sine', 0.15, 0.1);
+} else if (interactTarget && camera.position.distanceTo(interactTarget.pos) < 4.2) {
+if (interactTarget.type === 'hatch') {
+buildStage2();
+} else if (interactTarget.type === 'core') {
+if (boss && boss.hp > 0) {
+showNotice('ДОСТУП ЗАБЛОКИРОВАН: СНАЧАЛА УНИЧТОЖЬ КОНТРОЛЁРА!');
+playTone(130, 'square', 0.25, 0.2);
+return;
+}
+gameActive = false;
+mobileControlsEl.style.display = 'none';
+if (!isMobileMode) controls.
+unlock();
+if (hasArtifact) document.getElementById('btn-artifact').style.display = 'inline-block';
+terminalUI.style.display = 'flex';
+}
+}
+}
+// --- ВИРТУАЛЬНЫЙ ДЖОЙСТИК И СЕНСОРНЫЙ ОБЗОР ---
+const joyZone = document.getElementById('joy-zone');
+const joyBase = document.getElementById('joy-base');
+const joyKnob = document.getElementById('joy-knob');
+const lookZone = document.getElementById('look-zone');
+let joyTouchId = null;
+let joyVector = { x: 0, y: 0 };
+let lookTouchId = null;
+let lastLookPos = { x: 0, y: 0 };
+joyZone.addEventListener('touchstart', (e) => {
+e.preventDefault();
+const t = e.changedTouches[0];
+joyTouchId = t.identifier;
+updateJoystick(t.clientX, t.clientY);
+}, { passive: false });
+joyZone.addEventListener('touchmove', (e) => {
+e.preventDefault();
+for (const t of e.changedTouches) {
+if (t.identifier === joyTouchId) updateJoystick(t.clientX, t.clientY);
+}
+}, { passive: false });
+function resetJoystick() {
+joyTouchId = null;
+joyVector = { x: 0, y: 0 };
+joyKnob.style.transform = 'translate(0px, 0px)';
+}
+joyZone.addEventListener('touchend', (e) => {
+for (const t of e.changedTouches) if (t.identifier === joyTouchId) resetJoystick();
+});
+joyZone.addEventListener('touchcancel', resetJoystick);
+function updateJoystick(clientX, clientY) {
+const rect = joyBase.getBoundingClientRect();
+const centerX = rect.left + rect.width / 2;
+const centerY = rect.top + rect.height / 2;
+let dx = clientX - centerX;
+let dy = clientY - centerY;
+const maxR = 42;
+const dist = Math.hypot(dx, dy);
+if (dist > maxR) {
+dx = (dx / dist) * maxR;
+dy = (dy / dist) * maxR;
+}
+joyKnob.style.transform = translate(${dx}px, ${dy}px);
+joyVector.x = dx / maxR;
+joyVector.y = -dy / maxR;
+}
+lookZone.addEventListener('touchstart', (e) => {
+e.preventDefault();
+const t = e.changedTouches[0];
+lookTouchId = t.identifier;
+lastLookPos = { x: t.clientX, y: t.clientY };
+}, { passive: false });
+lookZone.addEventListener('touchmove', (e) => {
+e.preventDefault();
+if (!gameActive) return;
+for (const t of e.changedTouches) {
+if (t.identifier === lookTouchId) {
+const dx = t.clientX - lastLookPos.x;
+const dy = t.clientY - lastLookPos.y;
+lastLookPos = { x: t.clientX, y: t.clientY };
+const sensitivity = 0.0055;
+camera.rotation.y -= dx * sensitivity;
+camera.rotation.x = THREE.MathUtils.clamp(camera.rotation.x - dy * sensitivity, -Math.PI / 2.4, Math.PI / 2.4);
+}
+}
+}, { passive: false });
+lookZone.addEventListener('touchend', (e) => {
+for (const t of e.changedTouches) if (t.identifier === lookTouchId) lookTouchId = null;
+});
+function bindTouchBtn(id, fn) {
+const el = document.getElementById(id);
+el.addEventListener('touchstart', (e) => {
+e.preventDefault(); e.stopPropagation();
+fn();
+}, { passive: false });
+}
+bindTouchBtn('btn-fire', () => triggerShoot());
+bindTouchBtn('btn-bolt', () => { if (gameActive) throwBolt(); });
+bindTouchBtn('btn-lamp', () => { if (gameActive) flashlight.visible = !flashlight.visible; });
+bindTouchBtn('btn-wpn',  () => { if (gameActive) switchWeapon(currentWeapon === 1 ? 2 : 1); });
+bindTouchBtn('btn-use',  () => triggerInteract());
+// --- ЗАПУСК И СОХРАНЕНИЕ ---
+function startSession(loadStage2 = false) {
+startAmbientDrone();
+if (loadStage2) {
+buildStage2();
+} else {
+localStorage.removeItem('stalker_x9_save');
+hp = 100; hasArtifact = false;
+updateHpUI();
+buildStage1();
+}
+overlay.style.display = 'none';
+if (isMobileMode) {
+mobileControlsEl.style.display = 'block';
+gameActive = true;
+} else {
+mobileControlsEl.style.display = 'none';
+controls.lock();
+}
+}
+const savedRaw = localStorage.getItem('stalker_x9_save');
+if (savedRaw) {
+const saved = JSON.parse(savedRaw);
+if (saved.stage === 2) {
+const contBtn = document.getElementById('continue-btn');
+contBtn.style.display = 'inline-block';
+contBtn.addEventListener('click', () => {
+hp = Math.max(60, saved.hp || 100);
+hasArtifact = !!saved.hasArtifact;
+updateHpUI();
+startSession(true);
+});
+}
+}
+document.getElementById('start-btn').addEventListener('click', () => startSession(false));
+controls.addEventListener('lock', () => {
+overlay.style.display = 'none';
+if (terminalUI.style.display !== 'flex') gameActive = true;
+});
+controls.addEventListener('unlock', () => {
+if (!isMobileMode && terminalUI.style.display !== 'flex') {
+overlay.style.display = 'flex';
+gameActive = false;
+}
+});
+const keys = {};
+document.addEventListener('keydown', (e) => {
+keys[e.code] = true;
+if (!gameActive) return;
+if (e.code === 'Digit1') switchWeapon(1);
+if (e.code === 'Digit2') switchWeapon(2);
+if (e.code === 'KeyF') flashlight.visible = !flashlight.visible;
+if (e.code === 'KeyG') throwBolt();
+if (e.code === 'KeyE') triggerInteract();
+});
+document.addEventListener('keyup', (e) => keys[e.code] = false);
+document.addEventListener('mousedown', (e) => {
+if (!gameActive || isMobileMode) return;
+if (e.button === 0) triggerShoot();
+else if (e.button === 2) throwBolt();
+});
+document.addEventListener('contextmenu', e => e.preventDefault());
+// --- ФИНАЛ ---
+function finishGame(htmlText) {
+localStorage.removeItem('stalker_x9_save');
+document.getElementById('term-desc').innerHTML = htmlText;
+document.getElementById('term-buttons').innerHTML = <button class="menu-btn" onclick="location.reload()">НАЧАТЬ ЗАНОВО</button>;
+}
+document.getElementById('btn-destroy').addEventListener('click', () => {
+playAnomalyZap();
+finishGame('КОНЦОВКА 1: СВОБОДА ЗОНЫ
+
+Ядро Х-9 уничтожено. Контроль Кураторов ИИ над группировками и мутантами навсегда прерван.');
+});
+document.getElementById('btn-deal').addEventListener('click', () => {
+playTone(300, 'sine', 0.6, 0.3);
+finishGame('КОНЦОВКА 2: АРХИТЕКТОР ЗОНЫ
+
+Ты занял место Куратора. Теперь все аномалии и маршруты сталкеров подчиняются твоим сценариям.');
+});
+document.getElementById('btn-artifact').addEventListener('click', () => {
+playTone(520, 'triangle', 0.8, 0.3);
+finishGame('СЕКРЕТНАЯ КОНЦОВКА 3: ПЕРЕХВАТ ЧАСТОТЫ
+
+Артефакт «Вспышка» выжег доступ внешним операторам. Теперь система Х-9 работает как маяк, предупреждающий сталкеров о выбросах.');
+});
+function updateHpUI() {
+document.getElementById('hp-val').textContent = Math.round(hp);
+document.getElementById('hp-bar').style.width = hp + '%';
+}
+function takeDamage(amount, isPsi = false) {
+hp = Math.max(0, hp - amount);
+updateHpUI();
+const flash = document.getElementById(isPsi ? 'psi-flash' : 'damage-flash');
+flash.style.opacity = '1';
+setTimeout(() => flash.style.opacity = '0', 220);
+if (hp <= 0) {
+gameActive = false;
+mobileControlsEl.style.display = 'none';
+if (!isMobileMode) controls.unlock();
+overlay.innerHTML = <h1 style="color:#ff5555">ВЫ ПОГИБЛИ В ЗОНЕ</h1><p style="margin:16px 0">Куратор ИИ: «Эксперимент завершён. Загружаем следующего кандидата...»</p><button class="menu-btn" onclick="location.reload()">ПОПРОБОВАТЬ СНОВА</button>;
+overlay.style.display = 'flex';
+}
+}
+function isBlocked(x, z, pad = 0) {
+for (const c of colliders) {
+if (x > c.minX - pad && x < c.maxX + pad && z > c.minZ - pad && z < c.maxZ + pad) return true;
+}
+return false;
+}
+// --- ГЛАВНЫЙ ЦИКЛ ---
+const clock = new THREE.Clock();
+let geigerTimer = 0;
+let guitarTimer = 0;
+function animate() {
+requestAnimationFrame(animate);
+const dt = Math.min(clock.getDelta(), 0.05);
+const elapsed = clock.getElapsedTime();
+if (fireLight) fireLight.intensity = 9 + Math.sin(elapsed * 14) * 2.5;
+if (beaconLight && beaconLight.intensity > 0) beaconLight.intensity = 12 + Math.sin(elapsed * 5) * 6;
+labLights.forEach((l, i) => {
+if (l.flicker) {
+const on = Math.sin(elapsed * 17 + i * 3) > -0.65;
+l.pLight.intensity = on ? 7 : 0.4;
+l.bulb.material.color.setHex(on ? 0xaad4cc : 0x22332f);
+}
+});
+if (highQuality) {
+const posAttr = ashParticles.geometry.attributes.position;
+for (let i = 0; i < ashCount * 3; i += 3) {
+posAttr.array[i] += Math.sin(elapsed + i) * 0.25 * dt;
+posAttr.array[i + 1] -= 0.35 * dt;
+if (posAttr.array[i + 1] < 0.1) posAttr.array[i + 1] = 4.2;
+}
+posAttr.needsUpdate = true;
+}
+if (artifactMesh && !hasArtifact) {
+artifactMesh.rotation.y += dt * 2.2;
+artifactMesh.position.y = 0.85 + Math.sin(elapsed * 3) * 0.12;
+}
+for (let i = tracers.length - 1; i >= 0; i--) {
+tracers[i].life -= dt;
+if (tracers[i].life <= 0) { scene.remove(tracers[i].line); tracers.splice(i, 1); }
+}
+for (let i = sparks.length - 1; i >= 0; i--) {
+const s = sparks[i];
+s.vel.y -= 15 * dt;
+s.mesh.position.addScaledVector(s.vel, dt);
+s.life -= dt;
+if (s.life <= 0) { scene.remove(s.mesh); sparks.splice(i, 1); }
+}
+if (gameActive) {
+drawRadar(elapsed);
+if (currentStage === 1) {
+const distFire = camera.position.distanceTo(firePos);
+if (distFire < 18) {
+guitarTimer -= dt;
+if (guitarTimer <= 0) { playGuitarNote(1 - distFire / 18); guitarTimer = 0.75; }
+}
+}
+const forward = new THREE.Vector3();
+camera.getWorldDirection(forward);
+forward.y = 0; forward.normalize();
+const right = new THREE.Vector3().crossVectors(forward, camera.up).normalize();
+const move = new THREE.Vector3();
+if (keys['KeyW']) move.add(forward);
+if (keys['KeyS']) move.sub(forward);
+if (keys['KeyD']) move.add(right);
+if (keys['KeyA']) move.sub(right);
+if (Math.hypot(joyVector.x, joyVector.y) > 0.12) {
+move.addScaledVector(forward, joyVector.y);
+move.addScaledVector(right, joyVector.x);
+}
+const isRunning = keys['ShiftLeft'] || Math.hypot(joyVector.x, joyVector.y) > 0.85;
+const speed = isRunning ? 8.5 : 5.0;
+if (move.lengthSq() > 0) {
+if (move.length() > 1) move.normalize();
+move.multiplyScalar(speed * dt);
+const nextX = THREE.MathUtils.clamp(camera.position.x + move.x, bounds.minX, bounds.maxX);
+const nextZ = THREE.MathUtils.clamp(camera.position.z + move.z, bounds.minZ, bounds.maxZ);
+if (!isBlocked(nextX, camera.position.z)) camera.position.x = nextX;
+if (!isBlocked(camera.position.x, nextZ)) camera.position.z = nextZ;
+gunGroup.position.y = Math.sin(elapsed * 10) * 0.012;
+} else {
+gunGroup.position.y = Math.sin(elapsed * 2) * 0.003;
+}
+for (let i = medkits.length - 1; i >= 0; i--) {
+medkits[i].rotation.y += dt * 2;
+if (hp < 100 && Math.hypot(camera.position.x - medkits[i].position.x, camera.position.z - medkits[i].position.z) < 1.5) {
+hp = Math.min(100, hp + 40);
+updateHpUI();
+playTone(520, 'sine', 0.25, 0.2);
+showNotice('ПОДОБРАНА АПТЕЧКА (+40 HP)');
+levelGroup.remove(medkits[i]);
+medkits.splice(i, 1);
+}
+}
+if (artifactMesh && !hasArtifact && Math.hypot(camera.position.x - artifactMesh.position.x, camera.position.z - artifactMesh.position.z) < 1.6) {
+hasArtifact = true;
+levelGroup.remove(artifactMesh);
+artifactMesh = null;
+const st = document.getElementById('art-status');
+if (st) { st.textContent = '«ВСПЫШКА»'; st.style.color = '#66e0ff'; }
+playTone(740, 'triangle', 0.4, 0.25);
+showNotice('НАЙДЕН АРТЕФАКТ «ВСПЫШКА»! ПРИГОДИТСЯ В ЛАБОРАТОРИИ Х-9.');
+}
+if (currentStage === 1 && !surgeTriggered && camera.position.z < 6) {
+surgeTriggered = true;
+surgeActive = true;
+document.getElementById('curator-msg').textContent = '«Запускаю пси-выброс! Спрячься за бетонным блоком!»';
+document.getElementById('surge-banner').style.display = 'block';
+playTone(95, 'sawtooth', 1.2, 0.25);
+enemies.forEach(en => en.aggressive = true);
+}
+if (surgeActive) {
+surgeTimer -= dt;
+scene.fog.color.lerp(surgeFogColor, dt * 1.5);
+scene.background.lerp(surgeFogColor, dt * 1.5);
+camera.position.y = 1.7 + Math.sin(elapsed * 45) * 0.03;
+document.getElementById('surge-timer').textContent = Math.max(0, surgeTimer).toFixed(1);
+if (surgeTimer <= 0) {
+surgeActive = false;
+camera.position.y = 1.7;
+document.getElementById('surge-banner').style.display = 'none';
+playAnomalyZap();
+if (isBlocked(camera.position.x, camera.position.z, 1.4)) {
+showNotice('ТЫ УСПЕЛ СПРЯТАТЬСЯ ЗА УКРЫТИЕМ!');
+} else {
+showNotice('ПСИ-УДАР НАКРЫЛ ТЕБЯ! (-45 HP)');
+takeDamage(45);
+}
+}
+} else if (currentStage === 1) {
+scene.fog.color.lerp(baseFogColor, dt * 0.8);
+scene.background.lerp(baseFogColor, dt * 0.8);
+}
+for (let i = bolts.length - 1; i >= 0; i--) {
+const b = bolts[i];
+b.vel.y -= 18 * dt;
+b.mesh.position.addScaledVector(b.vel, dt);
+b.mesh.rotation.x += 8 * dt;
+if (b.mesh.position.y <= 0.05) {
+b.mesh.position.y = 0.05;
+b.vel.y *= -0.35; b.vel.x *= 0.6; b.vel.z *= 0.6;
+}
+b.life -= dt;
+if (b.life <= 0) { levelGroup.remove(b.mesh); bolts.splice(i, 1); }
+}
+let minAnomDist = 99;
+anomalies.forEach(a => {
+if (a.cooldown > 0) a.cooldown -= dt;
+a.mesh.rotation.z += dt * 1.5;
+a.arc.rotation.y += dt * 12;
+a.arc.visible = a.cooldown <= 0 && Math.random() > 0.35;
+const distPlayer = Math.hypot(camera.position.x - a.pos.x, camera.position.z - a.pos.z);
+if (distPlayer < minAnomDist) minAnomDist = distPlayer;
+bolts.forEach(b => {
+if (a.cooldown <= 0 && Math.hypot(b.mesh.position.x - a.pos.x, b.mesh.position.z - a.pos.z) < 2.3) {
+a.cooldown = 3.5;
+a.light.intensity = 34;
+playAnomalyZap();
+spawnSparks(a.pos.clone().setY(0.8), 0x55b5ff);
+setTimeout(() => a.light.intensity = 2, 250);
+}
+});
+if (a.cooldown <= 0 && distPlayer < 2.2) {
+a.cooldown = 2.0;
+a.light.intensity = 34;
+playAnomalyZap();
+spawnSparks(a.pos.clone().setY(0.8), 0x55b5ff);
+takeDamage(35);
+setTimeout(() => a.light.intensity = 2, 250);
+}
+});
+const danger = THREE.MathUtils.clamp((9 - minAnomDist) / 7, 0, 1);
+document.getElementById('rad-bar').style.width = (danger * 100) + '%';
+document.getElementById('rad-val').textContent = danger > 0.65 ? 'ОПАСНОСТЬ!' : (danger > 0.2 ? 'ФОН' : 'ТИХО');
+detScreen.material.color.setHex(danger > 0.65 ? 0xff3300 : (danger > 0.2 ? 0xccaa00 : 0x1a4d1a));
+if (danger > 0.2) {
+geigerTimer -= dt;
+if (geigerTimer <= 0) {
+playTone(900 + Math.random() * 400, 'square', 0.02, 0.06);
+geigerTimer = Math.max(0.07, 0.5 - danger * 0.42);
+}
+}
+enemies.forEach(en => {
+const dist = en.mesh.position.distanceTo(camera.position);
+en.mesh.lookAt(camera.position.x, 0, camera.position.z);
+if (en.type === 'controller') {
+en.mesh.children[2].rotation.z += dt * 3;
+if (dist < 28) {
+document.getElementById('boss-hud').style.display = 'block';
+if (dist > 9) {
+const dir = new THREE.Vector3().subVectors(camera.position, en.mesh.position);
+dir.y = 0; dir.normalize();
+const nx = en.mesh.position.x + dir.x * 2.1 * dt;
+const nz = en.mesh.position.z + dir.z * 2.1 * dt;
+if (!isBlocked(nx, nz)) { en.mesh.position.x = nx; en.mesh.position.z = nz; }
+}
+en.shootTimer -= dt;
+if (en.shootTimer <= 0) {
+en.shootTimer = 3.2;
+const bossEye = en.mesh.position.clone().setY(1.8);
+const toPlayer = new THREE.Vector3().subVectors(camera.position, bossEye).normalize();
+raycaster.set(bossEye, toPlayer);
+const blocked = raycaster.intersectObjects(coverMeshes);
+const coverDist = blocked.length > 0 ? blocked[0].distance : 999;
+playTone(880, 'sine', 0.6, 0.22);
+if (coverDist < dist) {
+spawnTracer(bossEye, blocked[0].point, 0xa855f7);
+spawnSparks(blocked[0].point, 0xa855f7);
+} else {
+spawnTracer(bossEye, camera.position.clone().setY(1.5), 0xa855f7);
+camera.rotation.z = (Math.random() - 0.5) * 0.25;
+setTimeout(() => camera.rotation.z = 0, 260);
+takeDamage(28, true);
+}
+}
+}
+} else if (en.type === 'snork') {
+if (dist < 24) {
+const dir = new THREE.Vector3().subVectors(camera.position, en.mesh.position);
+dir.y = 0; dir.normalize();
+const nx = en.mesh.position.x + dir.x * 5.6 * dt;
+const nz = en.mesh.position.z + dir.z * 5.6 * dt;
+if (!isBlocked(nx, nz)) { en.mesh.position.x = nx; en.mesh.position.z = nz; }
+en.mesh.position.y = Math.abs(Math.sin(elapsed * 11)) * 0.55;
+en.shootTimer -= dt;
+if (dist < 1.9 && en.shootTimer <= 0) {
+en.shootTimer = 1.0;
+playTone(75, 'sawtooth', 0.2, 0.25);
+takeDamage(22);
+}
+}
+} else {
+if (dist < (en.aggressive ? 36 : 22)) {
+if (dist > 7) {
+const dir = new THREE.Vector3().subVectors(camera.position, en.mesh.position);
+dir.y = 0; dir.normalize();
+const nx = en.mesh.position.x + dir.x * (en.aggressive ? 3.2 : 1.8) * dt;
+const nz = en.mesh.position.z + dir.z * (en.aggressive ? 3.2 : 1.8) * dt;
+if (!isBlocked(nx, nz)) { en.mesh.position.x = nx; en.mesh.position.z = nz; }
+}
+en.shootTimer -= dt;
+if (en.shootTimer <= 0) {
+en.shootTimer = en.aggressive ? 1.1 : 2.0;
+const enemyEye = en.mesh.position.clone().setY(1.3);
+const toPlayer = new THREE.Vector3().subVectors(camera.position, enemyEye).normalize();
+raycaster.set(enemyEye, toPlayer);
+const blocked = raycaster.intersectObjects(coverMeshes);
+const coverDist = blocked.length > 0 ? blocked[0].distance : 999;
+playTone(110, 'sawtooth', 0.12, 0.12);
+if (coverDist < dist) {
+spawnTracer(enemyEye, blocked[0].point, 0xff5555);
+spawnSparks(blocked[0].point, 0xff5555);
+} else {
+const hit = Math.random() < (en.aggressive ? 0.52 : 0.32);
+const endPt = hit ? camera.position.clone().setY(1.4) : camera.position.clone().add(new THREE.Vector3(Math.random()-0.5, 0, 0));
+spawnTracer(enemyEye, endPt, 0xff5555);
+if (hit) takeDamage(12);
+}
+}
+}
+}
+});
+const nearAlly = allyMesh && camera.position.distanceTo(allyMesh.position) < 3.6;
+const nearTarget = interactTarget && camera.position.distanceTo(interactTarget.pos) < 4.2;
+const prompt = document.getElementById('interact-prompt');
+const mobileUseBtn = document.getElementById('btn-use');
+if (nearAlly) {
+prompt.textContent = '[E] ПОГОВОРИТЬ СО СТАЛКЕРОМ';
+prompt.style.display = 'block';
+mobileUseBtn.style.display = 'flex';
+} else if (nearTarget) {
+prompt.textContent = interactTarget.type === 'hatch'
+? '[E] СПУСТИТЬСЯ В ЛАБОРАТОРИЮ Х-9'
+: '[E] ПОДКЛЮЧИТЬСЯ К ЯДРУ КУРАТОРОВ';
+prompt.style.display = 'block';
+mobileUseBtn.style.display = 'flex';
+} else {
+prompt.style.display = 'none';
+mobileUseBtn.style.display = 'none';
+document.getElementById('dialogue-box').style.display = 'none';
+}
+}
+// На низком качестве рендерим напрямую без тяжелого Bloom-прохода
+if (highQuality) {
+composer.render();
+} else {
+renderer.render(scene, camera);
+}
+}
+animate();
+window.addEventListener('resize', () => {
+camera.aspect = window.innerWidth / window.innerHeight;
+camera.updateProjectionMatrix();
+renderer.setSize(window.innerWidth, window.innerHeight);
+composer.setSize(window.innerWidth, window.innerHeight);
+});
+
+
+
+<FollowUp>
+Проект полностью собран в одном самодостаточном HTML-файле. Если захочешь выложить его в сеть, могу подсказать:
+
+* Как бесплатно опубликовать `stalker_release.html` на **GitHub Pages** или **Netlify Drop** за пару минут, чтобы открывать по прямой ссылке с телефона и делиться с друзьями
+</FollowUp>
