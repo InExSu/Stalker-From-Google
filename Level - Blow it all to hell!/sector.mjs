@@ -1,5 +1,5 @@
 import { makeWorld } from './world.mjs';
-import {samples,expPhase,expHint,expTick,dropExp,atDepot} from './expedition.mjs';
+import {samples,expPhase,expHint,expTick,dropExp,atDepot,confirmExpReturn} from './expedition.mjs';
 import { spots, endings, fresh, restore, checkpoint, spawns, options, objective, act, cross } from './story.mjs';
 const $=id=>document.getElementById(id);
 const read=(key,fallback)=>{try{return JSON.parse(localStorage.getItem('anthill.1.'+key))??fallback;}catch{return fallback;}};
@@ -19,7 +19,7 @@ export function boot(){
   $('kit-meter').hidden=!active;$('kit-pack').hidden=!active;field.dataset.phase=active?ph.kind:'clear';
   if(active){$('kit-phase').textContent=ph.name+' · '+Math.ceil(ph.remaining)+' с';$('kit-charge').textContent='Заряд '+Math.floor(e.charge)+'%';field.querySelector('.kit-bar i').style.width=e.charge+'%';
    for(let i=0;i<2;i++){const slot=$('kit-slot'+i),id=e.pack[i];slot.textContent=id?samples[id].name+(atDepot(p)?' ×':''):'Пустая ячейка';slot.disabled=!id||!atDepot(p);slot.title=id&&atDepot(p)?'Вернуть образец в тайник':'Выкладывать образцы можно на полевом посту';}}
-  $('kit-hint').textContent=expHint(e);
+  $('kit-hint').textContent=expHint(e)+(e.away?' Находки ещё не записаны.':'');
  }
  let shelf=read('archive',[]);if(!Array.isArray(shelf))shelf=[];shelf=shelf.filter(x=>Object.hasOwn(endings,x));
  function persist(){save('checkpoint',checkpoint(state));}
@@ -84,7 +84,7 @@ export function boot(){
  }
  function loop(ts){
   const dt=last?Math.min(.11,(ts-last)*.001):0;last=ts;
-  if(mode==='play'){time+=dt;move(dt);if(expTick(state,dt,p,time)){p.x=0;p.z=9.3;p.bob=0;resetInputs();say('ПОЛЕВОЙ ПОСТ','Импульс погасил детектор. Ты снова у входа; незаписанные образцы вернулись в тайники. Сюжетный прогресс сохранён.');persist();hud();}if(state.chapter===1&&state.exp.active&&!state.exp.contract&&state.exp.away&&time-lastExpSave>2){persist();lastExpSave=time;}if(time-lastHud>.10)hud();}
+  if(mode==='play'){time+=dt;move(dt);if(confirmExpReturn(state,p)){persist();hud();}if(expTick(state,dt,p,time)){p.x=0;p.z=9.3;p.bob=0;resetInputs();say('ПОЛЕВОЙ ПОСТ','Импульс погасил детектор. Ты снова у входа; незаписанные образцы вернулись в тайники. Сюжетный прогресс сохранён.');persist();hud();}if(state.chapter===1&&state.exp.active&&!state.exp.contract&&state.exp.away&&time-lastExpSave>2){persist();lastExpSave=time;}if(time-lastHud>.10)hud();}
   if(mode==='play'||ts-lastDraw>(mode==='intro'?70:210)){
    const anim=mode==='intro'?ts/1000:time;
    game.draw(p,state,anim,mode==='play');lastDraw=ts;

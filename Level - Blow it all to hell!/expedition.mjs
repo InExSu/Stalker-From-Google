@@ -8,20 +8,32 @@ export const samples={
 const ids=Object.keys(samples);
 const contracts={archive:['film','spark'],crew:['film','badge']};
 export const EXP_RANGE=2.65, EXP_CAPACITY=2;
-export const freshExp=()=>({active:false,seed:0,charge:100,pack:[],contract:'',trips:0,losses:0,away:false});
+export const freshExp=()=>({active:false,seed:0,charge:100,pack:[],contract:'',trips:0,losses:0,away:false,safe:null});
 const clamp=(v,min,max)=>Math.min(max,Math.max(min,v));
+// Only a physical return or accepted delivery confirms the expedition state.
+// The live observation is retained with away=true for compatibility/debugging,
+// but restore never promotes unconfirmed samples into the safe post.
+const safeSnapshot=e=>({active:e.active,seed:e.seed,charge:e.charge,pack:[...e.pack],contract:e.contract,trips:e.trips,losses:e.losses,away:false});
+function seal(e){e.safe=safeSnapshot(e);}
+function closeTrip(e){if(e.away){e.trips=Math.min(999,e.trips+1);e.away=false;}}
+export function checkpointExp(e){
+ return {...safeSnapshot(e),away:e.away,safe:e.safe?{...e.safe,pack:[...e.safe.pack]}:null};
+}
 export function restoreExp(raw){
  const e=freshExp();
  if(!raw||raw.active!==true)return e;
- e.active=true;e.seed=Number.isFinite(raw.seed)?clamp(Math.floor(raw.seed),0,35):0;
- e.charge=Number.isFinite(raw.charge)?clamp(raw.charge,0,100):100;
- e.contract=['archive','crew'].includes(raw.contract)?raw.contract:'';
- e.pack=e.contract?[]:Array.isArray(raw.pack)?[...new Set(raw.pack.filter(x=>ids.includes(x)))].slice(0,EXP_CAPACITY):[];
- e.trips=Number.isInteger(raw.trips)?clamp(raw.trips,0,999):0;e.losses=Number.isInteger(raw.losses)?clamp(raw.losses,0,999):0;
- // Checkpoints resume at the chapter entrance, never inside a dangerous bay.
+ // Old preview saves may have away=true, but no confirmed snapshot. In that case
+ // conservatively return to the post without their unconfirmed samples.
+ const stranded=raw.away===true&&!['archive','crew'].includes(raw.contract);
+ const src=stranded?(raw.safe?.active===true?{...raw.safe,contract:''}:{...raw,pack:[],charge:45,contract:''}):raw;
+ e.active=true;e.seed=Number.isFinite(src.seed)?clamp(Math.floor(src.seed),0,35):0;
+ e.charge=Number.isFinite(src.charge)?clamp(src.charge,0,100):100;
+ e.contract=['archive','crew'].includes(src.contract)?src.contract:'';
+ e.pack=e.contract?[]:Array.isArray(src.pack)?[...new Set(src.pack.filter(x=>ids.includes(x)))].slice(0,EXP_CAPACITY):[];
+ e.trips=Number.isInteger(src.trips)?clamp(src.trips,0,999):0;e.losses=Number.isInteger(src.losses)?clamp(src.losses,0,999):0;
  e.away=false;
  if(e.charge<=0){e.charge=45;e.pack=[];}
- return e;
+ seal(e);return e;
 }
 export function expPhase(t,seed=0){
  const n=((t+seed)%36+36)%36;
@@ -45,30 +57,33 @@ export function expAction(s,id,t){
  const e=s.exp;
  if(!Object.hasOwn(expOptions(s),id))return null;
  if(id==='depot'){
-  if(!e.active){e.active=true;e.seed=((Math.floor(t*9)%36)+36)%36;e.charge=100;
-   return ['ПОЛЕВОЙ ПОСТ','Дело 41-Б: плёнка в левом архиве. С резонатором из правого отсека её можно опубликовать. С биркой выхода — помочь смене уйти. Ранец на два образца.'];}
-  if(e.away){e.trips=Math.min(999,e.trips+1);e.away=false;}
-  e.charge=100;return ['ПОЛЕВОЙ ПОСТ','Заряд восстановлен. Образцы остались в ранце. Возьми только то, что нужно твоему решению.'];
+  if(!e.active){e.active=true;e.seed=((Math.floor(t*9)%36)+36)%36;e.charge=100;seal(e);
+   return ['ПОЛЕВОЙ ПОСТ','Дело 41-Б: плёнка в левом архиве. С резонатором из правого отсека её можно опубликовать. С биркой выхода — помочь смене уйти. Ранец на два образца. Находки записываются при возвращении на пост или сдаче дела.'];}
+  closeTrip(e);e.charge=100;seal(e);return ['ПОЛЕВОЙ ПОСТ','Заряд восстановлен. Образцы остались в ранце. Возьми только то, что нужно твоему решению.'];
  }
  if(Object.hasOwn(samples,id)){
   if(e.pack.length>=EXP_CAPACITY)return ['ДЕТЕКТОР','Две ячейки заняты. На полевом посту можно вернуть ненужный образец в тайник.'];
   const cost=samples[id].cost;
   if(e.charge<cost+4)return ['ДЕТЕКТОР','Не хватает заряда для записи. Вернись к полевому посту.'];
-  e.charge-=cost;e.pack.push(id);
+  e.away=true;e.charge-=cost;e.pack.push(id);
   return ['ТАЙНИК',samples[id].hint+' Образец в ранце.'];
  }
  const dest=id==='archiveDesk'?'archive':'crew';
  if(!canDeliver(e,dest))return null;
  e.contract=dest;e.pack=[];e.charge=100;
- if(e.away){e.trips=Math.min(999,e.trips+1);e.away=false;}
+ closeTrip(e);seal(e);
  return dest==='archive'
   ? ['АРХИВИСТ','Плёнка и резонатор доказывают, что смена была здесь. Оператору нужна твоя подпись. Передай запись у черновика после разговора.']
   : ['КАНДИДАТ','Имена совпали с биркой. Теперь можно вывести людей без номера в реестре. После разговора с Оператором подай знак у черновика.'];
 }
 export function atDepot(p){return Math.hypot(p.x-surveySpots.depot[0],p.z-surveySpots.depot[1])<=EXP_RANGE;}
+export function confirmExpReturn(s,p){
+ const e=s.exp;if(s.chapter!==1||!e?.active||e.contract||!e.away||!atDepot(p))return false;
+ closeTrip(e);seal(e);return true;
+}
 export function dropExp(s,id,p){
  const e=s.exp;if(s.chapter!==1||!e?.active||e.contract||!atDepot(p)||!e.pack.includes(id))return false;
- e.pack=e.pack.filter(x=>x!==id);return true;
+ confirmExpReturn(s,p);e.pack=e.pack.filter(x=>x!==id);seal(e);return true;
 }
 export function expTick(s,dt,p,t){
  const e=s.exp;if(s.chapter!==1||!e?.active||e.contract||!Number.isFinite(dt)||dt<=0)return false;
@@ -80,7 +95,7 @@ export function expTick(s,dt,p,t){
  e.charge=Math.max(0,e.charge-drain*dt);
  if(e.charge>0)return false;
  // Fictional field ejects the visitor to the safe entrance. No permanent story loss.
- e.charge=45;e.pack=[];e.losses=Math.min(999,e.losses+1);e.away=false;return true;
+ e.charge=45;e.pack=[];e.losses=Math.min(999,e.losses+1);e.away=false;seal(e);return true;
 }
 export function expHint(e){
  if(!e.active)return 'Вход в архив слева, резонаторный отсек справа. Полевой пост у рамы.';

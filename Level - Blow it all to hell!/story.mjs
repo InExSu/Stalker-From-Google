@@ -1,4 +1,4 @@
-import {surveySpots,freshExp,restoreExp,expOptions,expAction} from './expedition.mjs';
+import {surveySpots,freshExp,restoreExp,checkpointExp,expOptions,expAction} from './expedition.mjs';
 // Checkpoints contain only permanent narrative decisions. Timed signals restart on reload.
 export const spots = {
   guide:[-1.6,27.2], tag:[4.8,22], gauge:[-2.7,17.9], yardLog:[-5.8,23.2],
@@ -23,7 +23,7 @@ export function restore(raw){
   s.light=!!s.chapter&&!s.choice&&raw.light===true;s.empty=s.choice==='aid'&&raw.empty===true;
   s.spoken=s.chapter===2&&raw.spoken===true;s.exp=s.chapter?restoreExp(raw.exp):freshExp();return s;
 }
-export const checkpoint=s=>({v:1,chapter:s.chapter,met:s.met,tag:s.tag,choice:s.choice,light:s.light,empty:s.empty,spoken:s.spoken,exp:{...s.exp,pack:[...s.exp.pack]}});
+export const checkpoint=s=>({v:1,chapter:s.chapter,met:s.met,tag:s.tag,choice:s.choice,light:s.light,empty:s.empty,spoken:s.spoken,exp:checkpointExp(s.exp)});
 export const spawns=[[0,29.4],[0,9.3],[0,-13]];
 export function options(s){const o={};if(s.chapter===0){
   o.guide=s.met?'Спросить Кандидата':'Позвать Кандидата';o.yardLog='Прочесть журнал поста';
