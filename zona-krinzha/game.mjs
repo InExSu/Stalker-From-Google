@@ -1,7 +1,8 @@
 import {gameKey} from './controls.mjs';
+import {openVersionedSlot} from './persistence.mjs';
 import {WORLD_LIMIT,TRACKS,LANDMARKS} from './layout.mjs';
 import {makeWorld} from './world.mjs';
-import {DISTRICTS,SPOTS,ENDINGS,START,SAVE_KEY,ARCHIVE_KEY,fresh,districtAt,visit,objective,conclusions,trust,interaction,choose,visibleSpot,nearField,phase,toggleShield,advance,checkpoint,restore} from './story.mjs';
+import {DISTRICTS,SPOTS,ENDINGS,START,SAVE_KEY,ARCHIVE_KEY,LEGACY_SAVE_KEY,LEGACY_ARCHIVE_KEY,fresh,districtAt,visit,objective,conclusions,trust,interaction,choose,visibleSpot,nearField,phase,toggleShield,advance,checkpoint,restore} from './story.mjs';
 const $=id=>document.getElementById(id);
 const read=(key,fallback)=>{try{return JSON.parse(localStorage.getItem(key))??fallback;}catch{return fallback;}};
 const save=(key,value)=>{try{localStorage.setItem(key,JSON.stringify(value));return true;}catch{return false;}};
@@ -10,15 +11,29 @@ const DIST_NAMES={anthill:{people:'Смена вышла наружу',archive:'
 const allPanels=['intro','hud','dialog','map-panel','journal','rest','confirm','epilogue'];
 const controlKeys=new Set(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright','shift']);
 export function boot(){
+ // Capture progress before the costly 3D startup; old running tabs can only
+ // write the legacy slots and cannot race with either new slot afterwards.
+ const storage={getItem:k=>localStorage.getItem(k),setItem:(k,v)=>localStorage.setItem(k,v)};
+ const runSlot=openVersionedSlot({storage,currentKey:SAVE_KEY,legacyKey:LEGACY_SAVE_KEY,normalize:raw=>{const r=restore(raw);return r?checkpoint(r.s,r.p):null;}});
+ const archiveSlot=openVersionedSlot({storage,currentKey:ARCHIVE_KEY,legacyKey:LEGACY_ARCHIVE_KEY,empty:[],normalize:raw=>Array.isArray(raw)?[...new Set(raw.filter(x=>Object.hasOwn(ENDINGS,x)))]:null});
  const canvas=$('view'),world=makeWorld(canvas),keys=new Set(),walkers=new Map();
- let volatileSave=null,writeFailed=false, s=fresh(),p={...START,bob:0},mode='intro',last=0,lastHud=-5,lastSave=-5,lastDraw=0,visualTime=0,pace=0,
+ let writeFailed=runSlot.writeFailed, s=fresh(),p={...START,bob:0},mode='intro',last=0,lastHud=-5,lastSave=-5,lastDraw=0,visualTime=0,pace=0,
      dialogId='',dialogSpec=null,confirmFrom='intro',nearest='',drag=null,touchRun=false,noticeUntil=0,active=false,
      current=districtAt(p.x,p.z),quality=read('zona_krinzha.v1.quality',matchMedia('(pointer:coarse)').matches?'smooth':'cinema')==='smooth'?'smooth':'cinema',
-     touch=matchMedia('(pointer:coarse)').matches||innerWidth<700,archive=read(ARCHIVE_KEY,[]);
- if(!Array.isArray(archive))archive=[];archive=archive.filter(x=>Object.hasOwn(ENDINGS,x));
- function storedRun(){return restore(volatileSave||read(SAVE_KEY,null));}
- function saveStatus(failed){writeFailed=failed;$('save-warning').hidden=!failed;$('save-warning').textContent=failed?'Сохранение на диск недоступно. Эта вылазка сохранится только до закрытия страницы.':'';$('pause-copy').textContent=failed?'Сохранение осталось только в этой вкладке. Можно продолжить сейчас, но после обновления последнее продвижение может быть потеряно.':'Положение, находки и решения записаны. Ты можешь вернуться к той же точке.';}
- function persist(){if(active){const record=checkpoint(s,p);volatileSave=record;const ok=save(SAVE_KEY,record);if(ok)volatileSave=null;saveStatus(!ok);lastSave=s.time;}}
+     touch=matchMedia('(pointer:coarse)').matches||innerWidth<700,archive=archiveSlot.value;
+ function storedRun(){return restore(runSlot.value);}
+ function saveStatus(){
+  writeFailed=runSlot.writeFailed;const messages=[];
+  if(writeFailed)messages.push('Сохранение на диск недоступно. Новое продвижение хранится только в этой вкладке и может потеряться после её закрытия или обновления. Старый сейв не меняем.');
+  else if(runSlot.issue==='current-invalid')messages.push('Сохранение этой версии повреждено. Оно не изменено; начать заново можно только после подтверждения.');
+  else if(runSlot.issue==='current-blocked')messages.push('Не удалось прочитать сохранение этой версии. Старый сейв не подставляем.');
+  else if(runSlot.issue)messages.push('Не удалось прочитать старое сохранение. Оно не изменено.');
+  if(archiveSlot.writeFailed)messages.push('Архив не записан: новые исходы доступны только в этой вкладке.');
+  else if(archiveSlot.issue)messages.push('Не удалось прочитать прежний или текущий архив. Его не заменяем автоматически.');
+  $('save-warning').hidden=!messages.length;$('save-warning').textContent=messages.join(' ');
+  $('pause-copy').textContent=writeFailed?'Сохранение осталось только в этой вкладке. Можно продолжить сейчас, но после обновления последнее продвижение может быть потеряно.':'Положение, находки и решения записаны. Ты можешь вернуться к той же точке.';
+ }
+ function persist(){if(active){runSlot.commit(checkpoint(s,p),{replaceUnreadable:true});saveStatus();lastSave=s.time;}}
  function notice(who,text,seconds=7){$('speaker').textContent=who;$('line').textContent=text;$('notice').style.opacity='1';noticeUntil=s.time+seconds;}
  function updateQuality(){world.setQuality(quality);const v=quality==='cinema'?'кино':'плавно';$('quality-hint').textContent='Графика: '+v;$('quality-btn').textContent='Качество: '+v;save('zona_krinzha.v1.quality',quality);}
  function flipQuality(){quality=quality==='cinema'?'smooth':'cinema';updateQuality();}
@@ -44,11 +59,11 @@ export function boot(){
   const relocated=restored&&Math.hypot(p.x-restored.p.x,p.z-restored.p.z)>.1;notice('ПОЛЕВОЙ БЛОКНОТ',resume?(relocated?'Дороги изменились: ты у ближайшей свободной точки. Находки и решения сохранены.':'Продолжаем с той же точки. Все дороги и решения на карте.'):'У фонаря странный свет. Пройдись вперёд и погляди на дорогу.');
   hud();
  }
- function askNew(from){if(storedRun()){confirmFrom=from;panel('confirm');$('new-cancel').focus();}else start(false);}
+ function askNew(from){if(storedRun()||runSlot.unreadableCurrent){confirmFrom=from;panel('confirm');$('new-cancel').focus();}else start(false);}
  function pause(){if(mode!=='play')return;persist();panel('pause');}
  function finish(reloaded=false){
   const item=ENDINGS[s.end];if(!item)return;
-  archive=[...new Set([...archive,s.end])];save(ARCHIVE_KEY,archive);persist();
+  archive=[...new Set([...archive,s.end])];archiveSlot.commit(archive);persist();
   $('stamp').textContent=item.stamp;$('end-title').textContent=item.title;$('end-text').textContent=item.text;$('after').textContent=item.after;
   $('end-stats').innerHTML=statHtml([['Районы',s.visited.length+'/7'],['Решения',conclusions(s)+'/5'],['Исходы',archive.length+'/4']]);panel('end');
  }
@@ -162,5 +177,5 @@ export function boot(){
   for(const type of ['pointerup','pointercancel','lostpointercapture'])b.addEventListener(type,e=>walkers.delete(e.pointerId));
  }
  $('run-touch').addEventListener('pointerdown',e=>{e.preventDefault();$('run-touch').setPointerCapture?.(e.pointerId);touchRun=true;});for(const type of ['pointerup','pointercancel','lostpointercapture'])$('run-touch').addEventListener(type,()=>touchRun=false);
- updateQuality();$('touch-btn').textContent=touch?'Сенсорные кнопки: вкл.':'Сенсорные кнопки: выкл.';showContinue();world.draw(p,s,0);requestAnimationFrame(loop);
+ updateQuality();saveStatus();$('touch-btn').textContent=touch?'Сенсорные кнопки: вкл.':'Сенсорные кнопки: выкл.';showContinue();world.draw(p,s,0);requestAnimationFrame(loop);
 }

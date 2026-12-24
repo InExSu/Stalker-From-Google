@@ -33,7 +33,8 @@ export const ENDINGS={
 const routes=['anthill','blunt','zed','time','cape'],items=['film','badge','spark'],scanIds=['scanNorth','scanEast','scanSouth'];
 const choicesAllowed={anthill:['people','archive'],blunt:['camp','science'],zed:['people','trade'],time:['thread','wait','button'],cape:['free','paradox','order']};
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
-export const SAVE_KEY='zona_krinzha.v1.save',ARCHIVE_KEY='zona_krinzha.v1.archive';
+export const SAVE_KEY='zona_krinzha.v2.save',ARCHIVE_KEY='zona_krinzha.v2.archive';
+export const LEGACY_SAVE_KEY='zona_krinzha.v1.save',LEGACY_ARCHIVE_KEY='zona_krinzha.v1.archive';
 export const START={...worldPoint('perimeter',0,56),yaw:0,pitch:-.025};
 export function fresh(){return {v:1,visited:['perimeter'],flags:{},routes:{},pack:[],scans:[],charge:100,energy:100,shield:true,time:0,waiting:null,log:[],anthillAt:null,end:''};}
 export function districtAt(x,z){return DISTRICTS.find(d=>x>=d.b[0]&&x<=d.b[1]&&z>=d.b[2]&&z<=d.b[3])||CROSS;}
