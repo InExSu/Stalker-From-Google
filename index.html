@@ -138,6 +138,11 @@
     #radar { width: 82px; height: 82px; }
     .bar-wrap { width: 135px; }
   }
+  #overlay, #terminal-ui { overflow-y:auto; justify-content:safe center; touch-action:pan-y; }
+  #overlay *, #terminal-ui * { touch-action:pan-y; }
+  #term-desc { max-width:540px; line-height:1.55; margin:18px auto; white-space:pre-line; }
+  #status { color:#e7bc70; font-size:12px; }
+  button:disabled { opacity:.5; cursor:progress; }
 </style>
 </head>
 <body>
@@ -209,43 +214,62 @@
     одолей Контролёра в зале ядра и реши судьбу симуляции Кураторов ИИ.
   </p>
   <div>
-    <button id="start-btn" class="menu-btn">НОВАЯ ИГРА (ЭТАП 1)</button>
-Используйте код с осторожностью.
-ПРОДОЛЖИТЬ С Х-9
-
-
-ГРАФИКА: ВЫСОКОЕ (Bloom + Тени)
-СЕНСОРНЫЕ КНОПКИ: АВТО
-
-ЦЕНТРАЛЬНОЕ ЯДРО ЛАБОРАТОРИИ Х-9
-Синтетический голос: «Контролёр повержен, защита ядра снята. Ты прошёл весь полигон.
-Выбирай финал симуляции Зоны».
-1. УНИЧТОЖИТЬ ЯДРО (Свобода Зоны)
-2. СТАТЬ НОВЫМ КУРАТОРОМ
-3. ПЕРЕПРОШИТЬ ЧЕРЕЗ «ВСПЫШКУ»
-
-
-{
-"imports": {
-"three": "https://unpkg.com",
-"three/addons/": "https://unpkg.com"
-}
-}
+    <button id="start-btn" disabled class="menu-btn">НОВАЯ ИГРА (ЭТАП 1)</button>
+    <button id="continue-btn" class="menu-btn" style="display:none">ПРОДОЛЖИТЬ С Х-9</button>
+    <button id="resume-btn" class="menu-btn" style="display:none">ВЕРНУТЬСЯ В ИГРУ</button>
+  </div>
+  <div class="settings-row">
+    <button class="menu-btn" id="toggle-gfx-btn">ГРАФИКА</button>
+    <button class="menu-btn" id="toggle-touch-btn">СЕНСОРНЫЕ КНОПКИ</button>
+  </div>
+  <p id="status" role="status">Загрузка 3D-модулей…</p>
+</div>
+<div id="terminal-ui">
+  <h2>ЦЕНТРАЛЬНОЕ ЯДРО ЛАБОРАТОРИИ Х-9</h2>
+  <p id="term-desc">Синтетический голос: «Контролёр повержен, защита ядра снята. Ты прошёл весь полигон. Выбирай финал симуляции Зоны».</p>
+  <div id="term-buttons">
+    <button class="menu-btn danger-btn" id="btn-destroy">1. УНИЧТОЖИТЬ ЯДРО (Свобода Зоны)</button>
+    <button class="menu-btn" id="btn-deal">2. СТАТЬ НОВЫМ КУРАТОРОМ</button>
+    <button class="menu-btn secret-btn" id="btn-artifact" style="display:none">3. ПЕРЕПРОШИТЬ ЧЕРЕЗ «ВСПЫШКУ»</button>
+  </div>
+</div>
+<script type="importmap">
+{"imports":{
+  "three":"https://unpkg.com/three@0.169.0/build/three.module.js",
+  "three/addons/":"https://unpkg.com/three@0.169.0/examples/jsm/"
+}}
+</script>
+<script>
+window.addEventListener('error', () => {
+  const o_Status = document.getElementById('status');
+  if (o_Status && document.getElementById('start-btn')?.disabled) {
+    o_Status.textContent = 'Сбой загрузки. Проверьте доступ к unpkg.com и поддержку WebGL 2, затем обновите страницу.';
+  }
+}, true);
+</script>
+<script type="module">
 import * as THREE from 'three';
 import { PointerLockControls } from 'three/addons/controls/PointerLockControls.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 // --- НАСТРОЙКИ УПРАВЛЕНИЯ И КАЧЕСТВА ГРАФИКИ ---
-let isMobileMode = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0) || window.innerWidth <= 820;
+let isMobileMode = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);
 const touchBtnToggle = document.getElementById('toggle-touch-btn');
-touchBtnToggle.textContent = СЕНСОРНЫЕ КНОПКИ: ${isMobileMode ? 'ВКЛ' : 'ВЫКЛ'};
+touchBtnToggle.textContent = `СЕНСОРНЫЕ КНОПКИ: ${isMobileMode ? 'ВКЛ' : 'ВЫКЛ'}`;
 touchBtnToggle.addEventListener('click', () => {
 isMobileMode = !isMobileMode;
-touchBtnToggle.textContent = СЕНСОРНЫЕ КНОПКИ: ${isMobileMode ? 'ВКЛ' : 'ВЫКЛ'};
+touchBtnToggle.textContent = `СЕНСОРНЫЕ КНОПКИ: ${isMobileMode ? 'ВКЛ' : 'ВЫКЛ'}`;
 });
-const savedGfx = localStorage.getItem('stalker_gfx');
-let highQuality = savedGfx !== null ? (savedGfx === 'high') : !isMobileMode;
+function s_storage_Get(s_Key) {
+  try { return localStorage.getItem(s_Key) || ''; } catch { return ''; }
+}
+function v_storage_Set(s_Key, s_Value) {
+  try { s_Value ? localStorage.setItem(s_Key, s_Value) : localStorage.removeItem(s_Key); }
+  catch { showNotice('Хранилище недоступно. Игра продолжится без сохранения.'); }
+}
+const savedGfx = s_storage_Get('stalker_gfx');
+let highQuality = savedGfx ? (savedGfx === 'high') : !isMobileMode;
 // --- ПРОЦЕДУРНЫЕ ТЕКСТУРЫ ---
 function makeNoiseTexture(baseHex, speckHex, repeatX, repeatY, isRoughness = false) {
 const c = document.createElement('canvas');
@@ -367,12 +391,13 @@ scene.add(ashParticles);
 const gfxBtn = document.getElementById('toggle-gfx-btn');
 function applyGraphicsQuality() {
 renderer.setPixelRatio(highQuality ? Math.min(window.devicePixelRatio, 2) : 1);
+composer.setPixelRatio(renderer.getPixelRatio());
 renderer.shadowMap.enabled = highQuality;
 flashlight.castShadow = highQuality;
 ashParticles.visible = highQuality;
 document.getElementById('crt-overlay').style.display = highQuality ? 'block' : 'none';
 renderer.shadowMap.needsUpdate = true;
-localStorage.setItem('stalker_gfx', highQuality ? 'high' : 'low');
+v_storage_Set('stalker_gfx', highQuality ? 'high' : 'low');
 gfxBtn.textContent = highQuality
 ? 'ГРАФИКА: ВЫСОКОЕ (Bloom + Тени)'
 : 'ГРАФИКА: НИЗКОЕ (Макс. FPS)';
@@ -514,6 +539,10 @@ if (type === 'controller') boss = obj;
 return obj;
 }
 function clearLevel() {
+bolts.length = 0;
+document.getElementById('boss-bar').style.width = '100%';
+document.getElementById('surge-banner').style.display = 'none';
+document.getElementById('dialogue-box').style.display = 'none';
 while (levelGroup.children.length > 0) levelGroup.remove(levelGroup.children[0]);
 colliders = []; coverMeshes = []; anomalies = []; medkits = []; enemies = []; labLights = [];
 fireLight = null; allyMesh = null; artifactMesh = null; beaconLight = null; boss = null;
@@ -528,12 +557,15 @@ let surgeActive = false;
 let surgeTimer = 6.0;
 let bounds = { minX: -35, maxX: 35, minZ: -32, maxZ: 42 };
 function saveProgress() {
-localStorage.setItem('stalker_x9_save', JSON.stringify({ stage: currentStage, hp, hasArtifact }));
+v_storage_Set('stalker_x9_save', JSON.stringify({ stage: currentStage, hp, hasArtifact }));
 }
 // --- ЭТАП 1: ВЫШКА «ПЕРИМЕТР-9» ---
 function buildStage1() {
 clearLevel();
 currentStage = 1;
+scene.background.copy(baseFogColor);
+scene.fog.color.copy(baseFogColor);
+document.getElementById('curator-msg').textContent = '«Объект вошёл в сектор. Начинаем первый этап теста...»';
 surgeTriggered = false; surgeActive = false; surgeTimer = 6.0;
 bounds = { minX: -35, maxX: 35, minZ: -32, maxZ: 42 };
 camera.position.set(0, 1.7, 36);
@@ -541,7 +573,7 @@ camera.rotation.set(0, 0, 0);
 hemiLight.intensity = 0.38;
 scene.fog.density = 0.029;
 document.getElementById('level-title').textContent = 'ЭТАП 1: ВЫШКА «ПЕРИМЕТР-9»';
-document.getElementById('quest-text').innerHTML = Прорвись к шлюзу бункера. Артефакт: <span id="art-status" style="color:${hasArtifact ? '#66e0ff' : '#ff9e9e'}">${hasArtifact ? '«ВСПЫШКА»' : 'НЕТ'}</span>;
+document.getElementById('quest-text').innerHTML = `Прорвись к шлюзу бункера. Артефакт: <span id="art-status" style="color:${hasArtifact ? '#66e0ff' : '#ff9e9e'}">${hasArtifact ? '«ВСПЫШКА»' : 'НЕТ'}</span>`;
 const ground = new THREE.Mesh(new THREE.PlaneGeometry(160, 160), new THREE.MeshStandardMaterial({ map: groundTex, roughness: 0.95 }));
 ground.rotation.x = -Math.PI / 2; ground.receiveShadow = highQuality;
 levelGroup.add(ground);
@@ -613,7 +645,7 @@ scene.background = labFogColor.clone();
 scene.fog.color.copy(labFogColor);
 scene.fog.density = 0.036;
 document.getElementById('level-title').textContent = 'ЭТАП 2: ЛАБОРАТОРИЯ Х-9';
-document.getElementById('quest-text').innerHTML = Уничтожь Контролёра и отключи Ядро. Артефакт: <span style="color:${hasArtifact ? '#66e0ff' : '#ff9e9e'}">${hasArtifact ? '«ВСПЫШКА»' : 'НЕТ'}</span>;
+document.getElementById('quest-text').innerHTML = `Уничтожь Контролёра и отключи Ядро. Артефакт: <span style="color:${hasArtifact ? '#66e0ff' : '#ff9e9e'}">${hasArtifact ? '«ВСПЫШКА»' : 'НЕТ'}</span>`;
 document.getElementById('curator-msg').textContent = '«Ты в секторе Х-9. Активирую Стража Ядра — посмотрим, выдержит ли твой рассудок!»';
 playTone(120, 'sawtooth', 0.8, 0.25);
 const floor = new THREE.Mesh(new THREE.PlaneGeometry(20, 72), new THREE.MeshStandardMaterial({ map: labTileTex, roughness: 0.7 }));
@@ -831,8 +863,7 @@ return;
 }
 gameActive = false;
 mobileControlsEl.style.display = 'none';
-if (!isMobileMode) controls.
-unlock();
+if (!isMobileMode) controls.unlock();
 if (hasArtifact) document.getElementById('btn-artifact').style.display = 'inline-block';
 terminalUI.style.display = 'flex';
 }
@@ -880,7 +911,7 @@ if (dist > maxR) {
 dx = (dx / dist) * maxR;
 dy = (dy / dist) * maxR;
 }
-joyKnob.style.transform = translate(${dx}px, ${dy}px);
+joyKnob.style.transform = `translate(${dx}px, ${dy}px)`;
 joyVector.x = dx / maxR;
 joyVector.y = -dy / maxR;
 }
@@ -922,43 +953,65 @@ bindTouchBtn('btn-use',  () => triggerInteract());
 // --- ЗАПУСК И СОХРАНЕНИЕ ---
 function startSession(loadStage2 = false) {
 startAmbientDrone();
+resetJoystick();
+switchWeapon(1);
 if (loadStage2) {
 buildStage2();
 } else {
-localStorage.removeItem('stalker_x9_save');
+v_storage_Set('stalker_x9_save', '');
 hp = 100; hasArtifact = false;
 updateHpUI();
 buildStage1();
 }
+v_checkpoint_Update();
+v_session_Resume();
+}
+function v_session_Resume() {
 overlay.style.display = 'none';
+document.getElementById('status').textContent = '';
 if (isMobileMode) {
 mobileControlsEl.style.display = 'block';
 gameActive = true;
 } else {
 mobileControlsEl.style.display = 'none';
-controls.lock();
+if (document.body.requestPointerLock) controls.lock();
+else v_lock_Error();
+
 }
 }
-const savedRaw = localStorage.getItem('stalker_x9_save');
-if (savedRaw) {
-const saved = JSON.parse(savedRaw);
-if (saved.stage === 2) {
-const contBtn = document.getElementById('continue-btn');
-contBtn.style.display = 'inline-block';
-contBtn.addEventListener('click', () => {
+function o_checkpoint_Get() {
+  try { return JSON.parse(s_storage_Get('stalker_x9_save')) || {}; } catch { return {}; }
+}
+function v_checkpoint_Update() {
+const saved = o_checkpoint_Get();
+const b_Valid = saved.stage === 2 && Number.isFinite(saved.hp) && saved.hp > 0 && saved.hp <= 100;
+document.getElementById('continue-btn').style.display = b_Valid ? 'inline-block' : 'none';
+}
+v_checkpoint_Update();
+document.getElementById('continue-btn').addEventListener('click', () => {
+const saved = o_checkpoint_Get();
 hp = Math.max(60, saved.hp || 100);
 hasArtifact = !!saved.hasArtifact;
 updateHpUI();
 startSession(true);
 });
-}
-}
 document.getElementById('start-btn').addEventListener('click', () => startSession(false));
 controls.addEventListener('lock', () => {
 overlay.style.display = 'none';
 if (terminalUI.style.display !== 'flex') gameActive = true;
 });
+document.getElementById('resume-btn').addEventListener('click', v_session_Resume);
+function v_lock_Error() {
+  overlay.style.display = 'flex';
+  document.getElementById('resume-btn').style.display = 'inline-block';
+  document.getElementById('status').textContent = 'Захват мыши запрещён. Разрешите его или включите сенсорные кнопки и вернитесь в игру.';
+}
+document.addEventListener('pointerlockerror', v_lock_Error);
 controls.addEventListener('unlock', () => {
+if (hp <= 0) return;
+Object.keys(keys).forEach(s_Code => delete keys[s_Code]);
+document.getElementById('resume-btn').style.display = 'inline-block';
+v_checkpoint_Update();
 if (!isMobileMode && terminalUI.style.display !== 'flex') {
 overlay.style.display = 'flex';
 gameActive = false;
@@ -967,7 +1020,7 @@ gameActive = false;
 const keys = {};
 document.addEventListener('keydown', (e) => {
 keys[e.code] = true;
-if (!gameActive) return;
+if (!gameActive || e.repeat) return;
 if (e.code === 'Digit1') switchWeapon(1);
 if (e.code === 'Digit2') switchWeapon(2);
 if (e.code === 'KeyF') flashlight.visible = !flashlight.visible;
@@ -983,27 +1036,27 @@ else if (e.button === 2) throwBolt();
 document.addEventListener('contextmenu', e => e.preventDefault());
 // --- ФИНАЛ ---
 function finishGame(htmlText) {
-localStorage.removeItem('stalker_x9_save');
+v_storage_Set('stalker_x9_save', '');
 document.getElementById('term-desc').innerHTML = htmlText;
-document.getElementById('term-buttons').innerHTML = <button class="menu-btn" onclick="location.reload()">НАЧАТЬ ЗАНОВО</button>;
+document.getElementById('term-buttons').innerHTML = `<button class="menu-btn" onclick="location.reload()">НАЧАТЬ ЗАНОВО</button>`;
 }
 document.getElementById('btn-destroy').addEventListener('click', () => {
 playAnomalyZap();
-finishGame('КОНЦОВКА 1: СВОБОДА ЗОНЫ
+finishGame(`КОНЦОВКА 1: СВОБОДА ЗОНЫ
 
-Ядро Х-9 уничтожено. Контроль Кураторов ИИ над группировками и мутантами навсегда прерван.');
+Ядро Х-9 уничтожено. Контроль Кураторов ИИ над группировками и мутантами навсегда прерван.`);
 });
 document.getElementById('btn-deal').addEventListener('click', () => {
 playTone(300, 'sine', 0.6, 0.3);
-finishGame('КОНЦОВКА 2: АРХИТЕКТОР ЗОНЫ
+finishGame(`КОНЦОВКА 2: АРХИТЕКТОР ЗОНЫ
 
-Ты занял место Куратора. Теперь все аномалии и маршруты сталкеров подчиняются твоим сценариям.');
+Ты занял место Куратора. Теперь все аномалии и маршруты сталкеров подчиняются твоим сценариям.`);
 });
 document.getElementById('btn-artifact').addEventListener('click', () => {
 playTone(520, 'triangle', 0.8, 0.3);
-finishGame('СЕКРЕТНАЯ КОНЦОВКА 3: ПЕРЕХВАТ ЧАСТОТЫ
+finishGame(`СЕКРЕТНАЯ КОНЦОВКА 3: ПЕРЕХВАТ ЧАСТОТЫ
 
-Артефакт «Вспышка» выжег доступ внешним операторам. Теперь система Х-9 работает как маяк, предупреждающий сталкеров о выбросах.');
+Артефакт «Вспышка» выжег доступ внешним операторам. Теперь система Х-9 работает как маяк, предупреждающий сталкеров о выбросах.`);
 });
 function updateHpUI() {
 document.getElementById('hp-val').textContent = Math.round(hp);
@@ -1019,7 +1072,7 @@ if (hp <= 0) {
 gameActive = false;
 mobileControlsEl.style.display = 'none';
 if (!isMobileMode) controls.unlock();
-overlay.innerHTML = <h1 style="color:#ff5555">ВЫ ПОГИБЛИ В ЗОНЕ</h1><p style="margin:16px 0">Куратор ИИ: «Эксперимент завершён. Загружаем следующего кандидата...»</p><button class="menu-btn" onclick="location.reload()">ПОПРОБОВАТЬ СНОВА</button>;
+overlay.innerHTML = `<h1 style="color:#ff5555">ВЫ ПОГИБЛИ В ЗОНЕ</h1><p style="margin:16px 0">Куратор ИИ: «Эксперимент завершён. Загружаем следующего кандидата...»</p><button class="menu-btn" onclick="location.reload()">ПОПРОБОВАТЬ СНОВА</button>`;
 overlay.style.display = 'flex';
 }
 }
@@ -1318,11 +1371,8 @@ camera.updateProjectionMatrix();
 renderer.setSize(window.innerWidth, window.innerHeight);
 composer.setSize(window.innerWidth, window.innerHeight);
 });
-
-
-
-<FollowUp>
-Проект полностью собран в одном самодостаточном HTML-файле. Если захочешь выложить его в сеть, могу подсказать:
-
-* Как бесплатно опубликовать `stalker_release.html` на **GitHub Pages** или **Netlify Drop** за пару минут, чтобы открывать по прямой ссылке с телефона и делиться с друзьями
-</FollowUp>
+document.getElementById('status').textContent = '';
+document.getElementById('start-btn').disabled = false;
+</script>
+</body>
+</html>
