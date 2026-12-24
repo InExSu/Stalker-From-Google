@@ -15,7 +15,27 @@ export const TRACKS=[
  {name:'Тупик',width:2.5,kind:'track',points:[[-5,40],[-13,35],[-18,25],[-24,22]]}
 ];
 export function segmentDistance(x,z,a,b){const dx=b[0]-a[0],dz=b[1]-a[1],u=Math.max(0,Math.min(1,((x-a[0])*dx+(z-a[1])*dz)/(dx*dx+dz*dz||1)));return Math.hypot(x-a[0]-u*dx,z-a[1]-u*dz);}
-export function trackDistance(x,z){let d=1e9;for(const road of TRACKS)for(let i=1;i<road.points.length;i++)d=Math.min(d,segmentDistance(x,z,road.points[i-1],road.points[i])-road.width/2);return d;}
+// Cache immutable road segment geometry once. Reject segments whose squared
+// distance cannot improve the current edge distance. Evaluate the original
+// Math.hypot only for possible minima (also near numerical ties) to preserve
+// the exact floating-point result used by terrain generation and seeded foliage.
+const TRACK_SEGMENTS=TRACKS.flatMap(road=>road.points.slice(1).map((b,i)=>{
+ const a=road.points[i],ax=a[0],az=a[1],dx=b[0]-ax,dz=b[1]-az;
+ return {ax,az,dx,dz,len2:dx*dx+dz*dz||1,half:road.width/2};
+}));
+export function trackDistance(x,z){
+ let d=1e9;
+ if(!Number.isFinite(x)||!Number.isFinite(z)){for(const road of TRACKS)for(let i=1;i<road.points.length;i++)d=Math.min(d,segmentDistance(x,z,road.points[i-1],road.points[i])-road.width/2);return d;}
+ for(const q of TRACK_SEGMENTS){
+  const limit=d+q.half;if(limit<0)continue;
+  const px=x-q.ax,pz=z-q.az,u=Math.max(0,Math.min(1,(px*q.dx+pz*q.dz)/q.len2));
+  const a=px-u*q.dx,b=pz-u*q.dz,sq=a*a+b*b,lim2=limit*limit;
+  // Conservative relative roundoff guard makes near-ties fall through.
+  if(sq>lim2+16*Number.EPSILON*Math.max(1,sq,lim2))continue;
+  d=Math.min(d,Math.hypot(a,b)-q.half);
+ }
+ return d;
+}
 export const LANDMARKS=[{x:-25,z:44,label:'Старая берёза'},{x:-43,z:48,label:'Водонапорная башня'},{x:30,z:34,label:'Сгоревшая остановка'},{x:-63,z:8,label:'Лесной навес'},{x:61,z:-3,label:'Рельсовый мост'},{x:-18,z:24,label:'Тупик'},{x:3,z:-62,label:'Антенна Х-9'}];
 // v1 saves retain the exact district-local position. On old roads the nearest new route is
 // approximated by a smooth weighted translation; the world then checks actual collision geometry.

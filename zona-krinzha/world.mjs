@@ -143,10 +143,24 @@ export function makeWorld(canvas){
  for(let i=0;i<4;i++){const l=new T.PointLight(0xffffff,0,12,1.8);scene.add(l);lightPool.push(l);}
  function anim(fn){animations.push(fn);}
  const people=[];
+ // Reserve each original scene/model slot immediately, but sculpt its deterministic
+ // person only on the first frame when the original visibility predicate is true.
+ // Keep the caller-owned group: transfer the exact authored child hierarchy and scale.
+ function lazyPerson(id,variant,seed){
+  const g=new T.Group();g.name='person:'+id;scene.add(g);
+  return {id,g,variant,seed,person:null};
+ }
+ function realizePerson(item){
+  if(item.person)return item.person;
+  const person=createPerson(T,{variant:item.variant,id:item.id,mat,seed:item.seed});
+  item.g.scale.copy(person.group.scale);item.g.add(...person.group.children.slice());
+  person.group=item.g;item.person=person;return person;
+ }
  function npc(id,x,z,variant='worker',ry=0){
-  const t=terrainHeight(x,z),roles={guide:'scout',post:'medic',courier:'courier',zed:'guard',operator:'scientist',clockkeeper:'guard',cloakDesk:'scientist',council:'scientist',survivor:'medic',archivist:'scientist'},person=createPerson(T,{variant:roles[id]||variant,id,mat,seed:9341+Object.keys(SPOTS).indexOf(id)*19});
-  const g=person.group;scene.add(g);g.position.set(x,t,z);g.rotation.y=ry;
-  const item={id,g,person,ry,x,z};people.push(item);models.set(id,g);
+  const t=terrainHeight(x,z),roles={guide:'scout',post:'medic',courier:'courier',zed:'guard',operator:'scientist',clockkeeper:'guard',cloakDesk:'scientist',council:'scientist',survivor:'medic',archivist:'scientist'};
+  const item=lazyPerson(id,roles[id]||variant,9341+Object.keys(SPOTS).indexOf(id)*19);
+  item.g.position.set(x,t,z);item.g.rotation.y=ry;Object.assign(item,{ry,x,z});
+  people.push(item);models.set(id,item.g);
  }
  function prop(id,x,z,kind='generic'){
   const g=new T.Group();scene.add(g);g.position.set(x,terrainHeight(x,z),z);
@@ -260,8 +274,8 @@ export function makeWorld(canvas){
  for(let i=0;i<7;i++){const a=i*TAU/7;part(camp,ballGeo,mat.stone,.32*Math.cos(a),.07,.32*Math.sin(a),.13,.09,.13);}
  part(camp,boxGeo,mat.rust,0,.09,0,.42,.10,.23,0,.2,0);
  const flame=part(camp,coneGeo,mat.amber,0,.26,0,.10,.35,.10);part(camp,boxGeo,mat.wood,-.6,.24,.9,.70,.48,.42);part(camp,boxGeo,mat.fabric,-.6,.51,.9,.46,.11,.29);
- const crew=anthillActors({time:0,routes:{},anthillAt:null}).map(a=>{const person=createPerson(T,{variant:a.variant,id:a.id,mat,seed:829390+a.id.charCodeAt(3)});scene.add(person.group);return {person,id:a.id};});
- anim((t,s,p)=>{const ready=s.routes.anthill==='people'&&s.time-(s.anthillAt??s.time)>=14;camp.visible=ready;flame.scale.y=.35+.13*Math.sin(t*5);const poses=anthillActors(s,s.time);crew.forEach((v,i)=>{const a=poses[i],g=v.person.group;g.position.set(a.x,terrainHeight(a.x,a.z),a.z);g.rotation.y=a.yaw;g.visible=a.visible&&Math.hypot(a.x-p.x,a.z-p.z)<62;if(g.visible)v.person.animate(t,{moving:a.moving,speed:a.moving?1.45:0,talking:false});});});
+ const crew=anthillActors({time:0,routes:{},anthillAt:null}).map(a=>lazyPerson(a.id,a.variant,829390+a.id.charCodeAt(3)));
+ anim((t,s,p)=>{const ready=s.routes.anthill==='people'&&s.time-(s.anthillAt??s.time)>=14;camp.visible=ready;flame.scale.y=.35+.13*Math.sin(t*5);const poses=anthillActors(s,s.time);crew.forEach((v,i)=>{const a=poses[i],g=v.g;g.position.set(a.x,terrainHeight(a.x,a.z),a.z);g.rotation.y=a.yaw;g.visible=a.visible&&Math.hypot(a.x-p.x,a.z-p.z)<62;if(g.visible)realizePerson(v).animate(t,{moving:a.moving,speed:a.moving?1.45:0,talking:false});});});
 
  // Distant pylons, branching silhouettes, dense weathered foliage at verges.
  function stick(a,b,r,k='wood'){const aa=new T.Vector3(...a),bb=new T.Vector3(...b),mid=aa.clone().lerp(bb,.5);const q=new T.Quaternion().setFromUnitVectors(new T.Vector3(0,1,0),bb.clone().sub(aa).normalize()),e=new T.Euler().setFromQuaternion(q);
@@ -321,7 +335,22 @@ export function makeWorld(canvas){
  const roaming=[];for(let i=0;i<3;i++){const g=new T.Group();scene.add(g);const orb=part(g,new T.IcosahedronGeometry(.23,1),mat.cyan,0,.85,0,1,1,1);const ring=part(g,new T.TorusGeometry(.65,.015,8,40),mat.cyan,0,.07,0,1,1,1,Math.PI/2);roaming.push({g,orb,ring});}
  // Upload static geometry in batches. This keeps the open world responsive without lowering material detail.
  const chunks=[];for(const a of batches.values()){const mesh=new T.InstancedMesh(a.geo,a.mat,a.matrix.length);a.matrix.forEach((m,i)=>mesh.setMatrixAt(i,m));mesh.instanceMatrix.needsUpdate=true;mesh.receiveShadow=true;mesh.castShadow=a.geo!==grassGeo&&a.geo!==leafGeo&&a.geo!==shrubGeo;mesh.computeBoundingSphere();mesh.updateMatrix();mesh.matrixAutoUpdate=false;scene.add(mesh);chunks.push({mesh,bound:mesh.boundingSphere,vegetation:a.geo===grassGeo||a.geo===leafGeo||a.geo===shrubGeo});}
- function isOpen(x,z){return Number.isFinite(x)&&Number.isFinite(z)&&Math.abs(x)<WORLD_LIMIT-.35&&Math.abs(z)<WORLD_LIMIT-.35&&!blocks.some(([a,b,s,d])=>Math.abs(x-a)<s&&Math.abs(z-b)<d);}
+ // Index the same final strict AABBs (including the original .34 margin).
+ // Bucket coverage includes both endpoints; the exact prior predicate is still
+ // evaluated on candidates, so points on an AABB boundary remain walkable.
+ const BLOCK_CELL=8,BUCKET_PAD=1e-9,blockCells=new Map(),cellKey=(i,j)=>i+':'+j;
+ for(const b of blocks){const [x,z,s,d]=b;
+  for(let i=Math.floor((x-s-BUCKET_PAD)/BLOCK_CELL);i<=Math.floor((x+s+BUCKET_PAD)/BLOCK_CELL);i++)
+  for(let j=Math.floor((z-d-BUCKET_PAD)/BLOCK_CELL);j<=Math.floor((z+d+BUCKET_PAD)/BLOCK_CELL);j++){
+   const k=cellKey(i,j);let list=blockCells.get(k);if(!list){list=[];blockCells.set(k,list);}list.push(b);
+  }
+ }
+ function isOpen(x,z){
+  if(!Number.isFinite(x)||!Number.isFinite(z)||Math.abs(x)>=WORLD_LIMIT-.35||Math.abs(z)>=WORLD_LIMIT-.35)return false;
+  const candidates=blockCells.get(cellKey(Math.floor(x/BLOCK_CELL),Math.floor(z/BLOCK_CELL)));
+  if(candidates)for(const [a,b,s,d] of candidates)if(Math.abs(x-a)<s&&Math.abs(z-b)<d)return false;
+  return true;
+ }
  function resize(){const width=canvas.clientWidth||innerWidth,height=canvas.clientHeight||innerHeight;renderer.setSize(width,height,false);camera.aspect=width/Math.max(1,height);camera.updateProjectionMatrix();}
  window.addEventListener('resize',resize);resize();renderer.shadowMap.needsUpdate=true;
  let lastLights=-10,lastWeather=-10,lastShadow=[1e6,1e6],lastChunks=[1e6,1e6],quality='cinema';
@@ -331,7 +360,7 @@ export function makeWorld(canvas){
   if(Math.abs(t-lastWeather)>.5){lastWeather=t;const q=.5+.5*Math.sin(t*.038-1.1),mist=.5+.5*Math.cos(t*.057);scene.fog.density=(quality==='cinema'?.0115:.018)+.0075*mist;scene.fog.color.setRGB(.45+.075*q,.51+.055*q,.47+.045*q,T.SRGBColorSpace);sun.intensity=2.12+.55*q;hemi.intensity=1.72+.23*q;for(const v of fogSprites){const d=Math.hypot(p.x-v.x,p.z-v.z);v.q.position.x=v.x+Math.sin(t*.046+v.z)*2.1;v.q.material.opacity=(quality==='cinema'?.34:.24)*mist*smooth(8,28,d)*(1-smooth(57,105,d));}}
   if(Math.hypot(p.x-lastChunks[0],p.z-lastChunks[1])>4){lastChunks=[p.x,p.z];const range=quality==='cinema'?123:83;for(const a of chunks){const d=Math.hypot(a.bound.center.x-p.x,a.bound.center.z-p.z)-a.bound.radius;a.mesh.visible=d<(a.vegetation?(quality==='cinema'?85:55):range);}}
   if(quality==='cinema'&&Math.hypot(p.x-lastShadow[0],p.z-lastShadow[1])>6){lastShadow=[p.x,p.z];sun.position.set(p.x-38,49,p.z-29);sun.target.position.set(p.x,0,p.z);sun.target.updateMatrixWorld();renderer.shadowMap.needsUpdate=true;}
-  for(const {id,g,person,ry,x,z} of people){const dist=Math.hypot(x-p.x,z-p.z);g.visible=visibleSpot(s,id)&&dist<62;if(!g.visible)continue;if(dist<4.2){const target=Math.atan2(p.x-x,p.z-z);g.rotation.y+=Math.atan2(Math.sin(target-g.rotation.y),Math.cos(target-g.rotation.y))*.11;}else g.rotation.y+=Math.atan2(Math.sin(ry-g.rotation.y),Math.cos(ry-g.rotation.y))*.035;person.animate(t,{moving:false,speed:0,talking:dist<3.0});}
+  for(const item of people){const {id,g,ry,x,z}=item,dist=Math.hypot(x-p.x,z-p.z);g.visible=visibleSpot(s,id)&&dist<62;if(!g.visible)continue;if(dist<4.2){const target=Math.atan2(p.x-x,p.z-z);g.rotation.y+=Math.atan2(Math.sin(target-g.rotation.y),Math.cos(target-g.rotation.y))*.11;}else g.rotation.y+=Math.atan2(Math.sin(ry-g.rotation.y),Math.cos(ry-g.rotation.y))*.035;realizePerson(item).animate(t,{moving:false,speed:0,talking:dist<3.0});}
   for(const fn of animations)fn(t,s,p);
   for(const {f,g,m,inner} of fieldModels){const ph=phase(t,f.period);m.color.set(ph.stable?0x55c5ae:0xe9a260);m.opacity=ph.stable?.13:.40;inner.rotation.z=t*.24;g.scale.setScalar(1+.025*Math.sin(t*2));}
   const ro=roamersAt(t);roaming.forEach(({g,orb,ring},i)=>{const q=ro[i];g.position.set(q.x,terrainHeight(q.x,q.z),q.z);orb.rotation.y=t*.6+i;orb.position.y=.85+.12*Math.sin(t*2+i);ring.rotation.z=t*.25;});
