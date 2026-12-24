@@ -44,7 +44,7 @@ export function boot(){
   const name={intro:'intro',play:'hud',dialog:'dialog',map:'map-panel',journal:'journal',pause:'rest',confirm:'confirm',end:'epilogue'}[next];$(name).hidden=false;
   if(next==='dialog')$('choices').querySelector('button')?.focus();if(next==='pause')$('resume').focus();if(next==='end')$('explore').focus();if(next==='map')updateMap();if(next==='journal')updateJournal();if(next==='intro')showContinue();
  }
- function showContinue(){$('continue').hidden=!storedRun();$('continue').textContent=writeFailed?'Продолжить (в этой вкладке)':'Продолжить путь';$('start').disabled=false;$('loading').textContent='Единая карта готова · никаких загрузок между районами';}
+ function showContinue(){$('continue').hidden=!storedRun();$('continue').textContent=writeFailed?'Продолжить (в этой вкладке)':'Продолжить путь';$('start').innerHTML='Начать вылазку <span>↗</span>';$('start').disabled=false;$('intro-quality').disabled=false;$('loading').textContent='Единая карта готова · никаких загрузок между районами';}
  function findOpenPosition(pos){
   if(world.isOpen(pos.x,pos.z))return pos;
   for(let r=.25;r<4;r+=.25)for(let a=0;a<Math.PI*2;a+=Math.PI/8){const x=pos.x+Math.cos(a)*r,z=pos.z+Math.sin(a)*r;if(world.isOpen(x,z))return {...pos,x,z};}
@@ -177,5 +177,5 @@ export function boot(){
   for(const type of ['pointerup','pointercancel','lostpointercapture'])b.addEventListener(type,e=>walkers.delete(e.pointerId));
  }
  $('run-touch').addEventListener('pointerdown',e=>{e.preventDefault();$('run-touch').setPointerCapture?.(e.pointerId);touchRun=true;});for(const type of ['pointerup','pointercancel','lostpointercapture'])$('run-touch').addEventListener(type,()=>touchRun=false);
- updateQuality();saveStatus();$('touch-btn').textContent=touch?'Сенсорные кнопки: вкл.':'Сенсорные кнопки: выкл.';showContinue();world.draw(p,s,0);requestAnimationFrame(loop);
+ updateQuality();saveStatus();$('touch-btn').textContent=touch?'Сенсорные кнопки: вкл.':'Сенсорные кнопки: выкл.';world.draw(p,s,0);showContinue();requestAnimationFrame(loop);
 }
