@@ -374,6 +374,7 @@ export function buildNorth(w) {
   C(0,.30,-49.1,2.17,2.33,.60,'concreteDark',true);
   C(0,.83,-49.1,1.93,2.05,.48,'steel',true);
   const shell=mesh(new T.CylinderGeometry(1.51,1.51,2.37,40,1,true),'glass',0,2.22,-49.1);
+  shell.material=new T.MeshPhysicalMaterial({color:0x9bd5c9,metalness:.10,roughness:.16,transparent:true,opacity:.18,depthWrite:false,side:T.DoubleSide});shell.castShadow=false;shell.receiveShadow=false;shell.renderOrder=2;
   for(let i=0;i<8;i++){
     const a=i*pi/4;
     C(Math.sin(a)*1.69,2.27,-49.1+Math.cos(a)*1.69,.105,.105,3.0,'metal');
@@ -389,7 +390,7 @@ export function buildNorth(w) {
   const a2=ring(0,2.32,-49.1,1.13,.029,'cyan',1.8,.6);
   w.anim?.(t=>{orb.rotation.y=t*.30;orb.position.y=2.32+.11*Math.sin(t*.8);orb.material.emissiveIntensity=1.30+.7*(1+Math.sin(t*1.15))/2;a1.rotation.y=t*.58;a2.rotation.z=t*.46;});
   S('КОНТРОЛЁР / ЯДРО Х-9',0,4.23,-49.3,5.9,.49,0,'#99f7e6');
-  w.prop('core',0,-46,'artifact');
+  w.prop('core',0,-46,'terminal');
   w.light(0,2.22,-49.1,0x59efdb,4,11);
   // The old relay dispatch room (west); extract booth (east). Both retain a wide
   // approach from the central passage and the side doors at z=-47.
