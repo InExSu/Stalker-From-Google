@@ -243,6 +243,7 @@ body:has(#mobile-controls[style*="display: block"]) #hud .panel{font-size:10px;p
   <div class="settings-row" aria-label="Выбор дополнительных уровней">
     <a class="menu-btn sector-link" href="./Level%20-%20Blow%20it%20all%20to%20hell!/index.html">ИНСТИТУТ ПРИ ПОСЕЩЕНИИ: МУРАВЕЙНИК →</a>
     <a class="menu-btn sector-link" href="./Level%20-%20Blunt%20Bolt/index.html">ХИТРАЯ ГАЙКА ТУПОГО БОЛТА →</a>
+    <a class="menu-btn sector-link" href="./Level%20-%20No%20time/index.html">НЕТ ВРЕМЕНИ ОБЪЯСНЯТЬ →</a>
   </div>
   <div class="settings-row">
     <button class="menu-btn" id="toggle-gfx-btn">ГРАФИКА</button>
@@ -1798,7 +1799,7 @@ document.addEventListener('contextmenu', e => e.preventDefault());
 function finishGame(htmlText) {
 v_storage_Set('x9_save', '');
 document.getElementById('term-desc').innerHTML = htmlText;
-document.getElementById('term-buttons').innerHTML = `<a class="menu-btn sector-link" href="./Level%20-%20Blow%20it%20all%20to%20hell!/index.html">ДАЛЬШЕ: СЕКТОР «МУРАВЕЙНИК» →</a><a class="menu-btn sector-link" href="./Level%20-%20Blunt%20Bolt/index.html">ХИТРАЯ ГАЙКА ТУПОГО БОЛТА →</a><button class="menu-btn" onclick="location.reload()">НАЧАТЬ ЗАНОВО</button>`;
+document.getElementById('term-buttons').innerHTML = `<a class="menu-btn sector-link" href="./Level%20-%20Blow%20it%20all%20to%20hell!/index.html">ДАЛЬШЕ: СЕКТОР «МУРАВЕЙНИК» →</a><a class="menu-btn sector-link" href="./Level%20-%20Blunt%20Bolt/index.html">ХИТРАЯ ГАЙКА ТУПОГО БОЛТА →</a><a class="menu-btn sector-link" href="./Level%20-%20No%20time/index.html">НЕТ ВРЕМЕНИ ОБЪЯСНЯТЬ →</a><button class="menu-btn" onclick="location.reload()">НАЧАТЬ ЗАНОВО</button>`;
 }
 document.getElementById('btn-destroy').addEventListener('click', () => {
 playAnomalyZap();

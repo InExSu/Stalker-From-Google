@@ -271,7 +271,7 @@ export function makeWorld(canvas){
  for(let z=-27;z<35;z+=2.6){box(scene,dark,0,.002,z,15.5,.006,.025);}
  faceBuilding(-13.5,23,9.3,25.2,5.4,-1);faceBuilding(15.7,21,13.3,27,5.8,1);
  faceBuilding(-19,-3,14,25,11,-1);faceBuilding(19.2,-4,14,23,13.7,1);
- for(let i=0;i<51;i++){const x=(rand()>.5?1:-1)*(10+rand()*43),z=rand()*112-45;tree(x,z,4.7+rand()*8);}
+ for(let i=0;i<51;i++){const x=(rand()>.5?1:-1)*(10+rand()*43),z=rand()*112-45;tree(z< -8?Math.sign(x)*Math.max(Math.abs(x),17.2):x,z,4.7+rand()*8);}
  for(let i=0;i<920;i++){const x=(rand()>.5?1:-1)*(7.75+Math.pow(rand(),1.7)*25),z=rand()*91-43,h=.23+rand()*.82;flora.grass.push([x,h/2,z,.33+rand()*.9,h]);if(i%8===0)flora.bush.push([x,.69,z,1.8,1.4]);}
  for(let z=12;z<33;z+=.53)for(const sg of [-1,1])if(rand()>.15){const x=sg*(6.6+rand()*.78),h=.14+rand()*.48;flora.grass.push([x,h/2,z,.31+rand()*.57,h]);}
  for(const s of [-1,1])for(const z of [35,24,13]){
@@ -422,8 +422,8 @@ export function makeWorld(canvas){
   if(!s.field)fieldStart=-1;else if(fieldStart<0)fieldStart=t;
   gatebeam.visible=!s.gate;gatebeam2.visible=!s.carried;
   const transit=s.gate?Math.min(1,Math.max(0,(t-gateStart)/3.3)):0;
-  herd.forEach((b,i)=>{const a=t*.3+i*1.9;if(s.gate){b.g.position.set(6.6+transit*8+i*.77,0,17.4+i*.92-transit*8);b.g.rotation.y=2.3;}
-   else{b.g.position.set(9.1+i*.7+.45*Math.sin(a),0,17.1+i*1.1+.36*Math.cos(a));b.g.rotation.y=Math.sin(a)*.7;}
+  herd.forEach((b,i)=>{const a=t*.3+i*1.9;if(s.gate){b.g.position.set(6.3+i*.24+transit*2.7,0,18.3-i*1.35-transit*4.8);b.g.rotation.y=2.63;}
+   else{b.g.position.set(6.3+i*.28+.18*Math.sin(a),0,18.3-i*1.35+.24*Math.cos(a));b.g.rotation.y=-.55+Math.sin(a)*.38;}
    b.legs.forEach((l,k)=>l.rotation.x=(s.gate&&transit<1?Math.sin(t*12+(k%2?Math.PI:0))*.44:.04*Math.sin(t*2+k)));});
   [d1,d2].forEach((d,i)=>{const q=t*.52+i;d.g.position.set(i?5.8:-5.6,0,i?14.1+Math.cos(q)*1.6:16.5+Math.cos(q)*2.1);
    d.g.rotation.y=s.gate?Math.PI*.5:q;d.u.position.y=s.gate?-.3:.025*Math.sin(t*5);d.legs.forEach((l,k)=>l.rotation.x=s.gate?.5:Math.sin(t*5+(k%2?0:Math.PI))*.34);});
