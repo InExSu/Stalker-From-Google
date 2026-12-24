@@ -141,7 +141,7 @@ function tools(w) {
   }
   function puddle(x,z,sx,sz){
     const m=mesh(new T.CircleGeometry(1,36),wetMat,x,.105,z,-pi/2);
-    m.scale.set(sx,sz,1);m.renderOrder=1;return m;
+    m.scale.set(sx,sz,1);m.renderOrder=1;w.avoidWater?.(x,z,sx,sz);return m;
   }
   function jaggedWall(x,z,length,h,depth,k='brick',ry=0,solid=true,bitten=false){
     const sh=new T.Shape();sh.moveTo(-length/2,0);sh.lineTo(length/2,0);

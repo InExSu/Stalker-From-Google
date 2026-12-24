@@ -18,3 +18,5 @@
 
 #save-warning{position:absolute;z-index:90;left:50%;top:8px;transform:translateX(-50%);width:min(94vw,560px);padding:9px 13px;background:#603a24f0;color:#ffe8b9;font-size:.81rem;font-weight:650;border:1px solid #ca9757;text-align:center;pointer-events:none}#save-warning[hidden]{display:none}
 @media(min-width:701px){.location{background:linear-gradient(100deg,#101a16d0,#14211b65);max-width:min(36vw,395px);padding:9px 13px}.mini canvas{width:128px;height:118px}.status{background:#11201cbc;width:174px}.controls-hint{background:#14251baf}.use-btn{bottom:19%;min-width:160px;padding:.62rem .87rem}}
+
+.map-list .npc-hint{display:block;color:#b8c5a5;font-size:.67rem;line-height:1.35;margin-top:.25rem;font-weight:400}

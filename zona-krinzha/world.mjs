@@ -2,6 +2,7 @@ import * as T from 'three';
 import {DISTRICTS,SPOTS,FIELDS,visibleSpot,phase,roamersAt,anthillActors} from './story.mjs';
 import {WORLD_LIMIT,OFFSETS,worldPoint,TRACKS,trackDistance,LANDMARKS} from './layout.mjs';
 import {createPerson} from './npc-art.mjs';
+import {makePatrols,patrolPose,patrolTime,patrolSector,separatePatrolPoses} from './patrol.mjs';
 import {buildWest} from './district-west.mjs';
 import {buildNorth} from './district-north.mjs';
 const TAU=Math.PI*2;
@@ -120,12 +121,13 @@ export function makeWorld(canvas){
  const skin=M(0xab8867,{roughness:.8}),coatDark=M(0x343f35),coatLight=M(0x88816a),rubber=P('#302f2a','rubber',.64,.045),warm=M(0xdac99b,{emissive:0xd99c46,emissiveIntensity:2.4}),leaf=M(0x606f47),dry=M(0x818052);
  const material=k=>typeof k==='string'?(mat[k]||mat.concrete):k;
  const boxGeo=new T.BoxGeometry(1,1,1),ballGeo=new T.SphereGeometry(1,15,12),coneGeo=new T.ConeGeometry(1,1,5),cylGeos=new Map(),batches=new Map(),dummy=new T.Object3D();
- const blocks=[],models=new Map(),animations=[],lightSpecs=[],lightPool=[];
+ const blocks=[],npcWater=[],models=new Map(),animations=[],lightSpecs=[],lightPool=[];
  function batch(geo,k,x,y,z,sx,sy,sz,rx=0,ry=0,rz=0){
   const m=material(k);if(!m)return;const tile=geo===boxGeo?64:48,key=geo.uuid+m.uuid+':'+Math.floor(x/tile)+':'+Math.floor(z/tile);let a=batches.get(key);if(!a){a={geo,mat:m,matrix:[]};batches.set(key,a);}
   dummy.position.set(x,y,z);dummy.scale.set(sx,sy,sz);dummy.rotation.set(rx,ry,rz);dummy.updateMatrix();a.matrix.push(dummy.matrix.clone());
  }
  function block(x,z,sx,sz){blocks.push([x,z,sx/2+.34,sz/2+.34]);}
+ function avoidWater(x,z,rx,rz){npcWater.push([x,z,rx,rz]);}
  function box(x,y,z,sx,sy,sz,k,{solid=false,ry=0}={}){batch(boxGeo,k,x,y,z,sx,sy,sz,0,ry,0);if(solid){const c=Math.abs(Math.cos(ry)),s=Math.abs(Math.sin(ry));block(x,z,c*sx+s*sz,s*sx+c*sz);}}
  function cyl(x,y,z,rt,rb,h,k,{solid=false,rx=0,rz=0}={}){
   const r=Math.max(rt,rb,.001),key=(rt/r).toFixed(3)+'/'+(rb/r).toFixed(3);if(!cylGeos.has(key))cylGeos.set(key,new T.CylinderGeometry(rt/r,rb/r,1,12));
@@ -194,7 +196,7 @@ export function makeWorld(canvas){
   const out={THREE:T,scene:group,mat,
    box:(x,y,z,...a)=>box(x+dx,y,z+dz,...a),cyl:(x,y,z,...a)=>cyl(x+dx,y,z+dz,...a),block:(x,z,...a)=>block(x+dx,z+dz,...a),
    sign:(v,x,y,z,...a)=>sign(v,x+dx,y,z+dz,...a),light:(x,y,z,...a)=>light(x+dx,y,z+dz,...a),
-   npc:(v,x,z,...a)=>npc(v,x+dx,z+dz,...a),prop:(v,x,z,...a)=>prop(v,x+dx,z+dz,...a),tree:(x,z,h)=>tree(x+dx,z+dz,h),verge:(x,z,h)=>verge(x+dx,z+dz,h),anim};scopes.set(id,out);return out;
+   npc:(v,x,z,...a)=>npc(v,x+dx,z+dz,...a),prop:(v,x,z,...a)=>prop(v,x+dx,z+dz,...a),avoidWater:(x,z,rx,rz)=>avoidWater(x+dx,z+dz,rx,rz),tree:(x,z,h)=>tree(x+dx,z+dz,h),verge:(x,z,h)=>verge(x+dx,z+dz,h),anim};scopes.set(id,out);return out;
  }
  const w={THREE:T,scene,mat,box,cyl,block,sign,light,npc,prop,anim,scope};
  // Uneven ground outside building footprints; every district shares one continuous ground/camera.
@@ -231,10 +233,57 @@ export function makeWorld(canvas){
  tower(-14.2,40.8);tower(15.1,39.2);shelter(-7.3,51,4.8,4.8);shelter(7.5,45.3,4.2,3.6);
  for(const d of [-1,1]){fence(d*16,38,d*16,30);box(d*13.8,.6,32,1.3,1.2,1.0,'concrete',{solid:true});}
  bench(-7.3,48.5,2.2);bench(6.8,47.5);crate(8.7,46.2);crate(-9,52.8,1.35,1.06,1.15);
- // A burnt bus with wheels, broken windows and rusted panels.
- const vx=12.4,vz=57.6;block(vx,vz,2.1,5.3);box(vx,.82,vz,2.05,.58,5.2,'rust');box(vx,1.57,vz,1.96,1.05,4.9,'green');box(vx,2.16,vz,2.08,.22,5.0,'metal');
- for(let i=0;i<4;i++)for(const d of [-1,1])box(vx+d*.993,1.73,vz-1.7+i*1.02,.04,.59,.78,i===2?'black':'glass');for(const d of [-1,1])for(const zz of [vz-1.61,vz+1.55]){cyl(vx+d*1.03,.43,zz,.42,.42,.28,'black',{rz:Math.PI/2});cyl(vx+d*1.18,.43,zz,.24,.24,.055,'steel',{rz:Math.PI/2});}
- box(vx,1.7,vz+2.49,1.7,.60,.05,'glass');box(vx,.51,vz+2.62,2.0,.18,.20,'black');
+ // PAZ-672M: recognisable rounded Soviet district bus in compact
+ // existing footprint, faded ivory upper body / rust-red lower band.
+ // All parts are original primitive geometry, no downloaded artwork.
+ const vx=12.4,vz=57.6;block(vx,vz,2.1,5.3);
+ const faded=(col)=>{const m=mat.steel.clone();m.color.set(col);m.onBeforeCompile=mat.steel.onBeforeCompile;m.customProgramCacheKey=mat.steel.customProgramCacheKey;return m;};
+ const cream=faded(0xe4d5a5),brickRed=faded(0xaa5e4d),rim=M(0xb2ac91,{roughness:.45,metalness:.5}),lamp=M(0xcecbaa,{roughness:.32,metalness:.3}),tail=M(0x7d3529,{roughness:.51}),turn=M(0xad773d,{roughness:.5});
+ const busB=(x,y,z,sx,sy,sz,k,opts)=>box(vx+x,y,vz+z,sx,sy,sz,k,opts),busC=(x,y,z,rt,rb,h,k,opts)=>cyl(vx+x,y,vz+z,rt,rb,h,k,opts);
+ function busShell(rows,k){
+  const p=[],uv=[],idx=[];
+  for(const [z,r,y0,y1,c] of rows){for(const [x,y] of [[-r+c,y0],[r-c,y0],[r,y0+c],[r,y1-c],[r-c,y1],[-r+c,y1],[-r,y1-c],[-r,y0+c]]){p.push(x,y,z);uv.push(x,y);}}
+  for(let j=0;j<rows.length-1;j++)for(let i=0;i<8;i++){const a=j*8+i,b=j*8+(i+1)%8;idx.push(a,b,a+8,b,b+8,a+8);}
+  const e=(rows.length-1)*8;for(let i=1;i<7;i++)idx.push(0,i+1,i,e,e+i,e+i+1);
+  const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(p,3));geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geo.setIndex(idx);geo.computeVertexNormals();batch(geo,k,vx+OFFSETS.perimeter[0],0,vz+OFFSETS.perimeter[1],1,1,1);
+ }
+ busB(0,.47,0,1.63,.24,4.8,'black');
+ busShell([[-2.56,.84,.54,1.30,.13],[-2.31,.99,.54,1.32,.11],[2.25,.99,.54,1.32,.11],[2.57,.85,.54,1.27,.15]],cream);
+ busShell([[-2.53,.85,1.2,2.21,.17],[-2.26,.99,1.21,2.48,.22],[2.22,.99,1.21,2.48,.22],[2.53,.85,1.22,2.23,.17]],cream);
+ for(const d of [-1,1]){
+   // narrow painted strip and ribbed skirting, windows in rubber frames
+   busB(d*1.002,1.05,0,.047,.30,4.57,brickRed);busB(d*1.007,.82,0,.045,.055,4.52,'rust');busB(d*1.0,1.35,0,.043,.045,4.5,rim);
+   for(let i=0;i<5;i++){
+    const zz=-1.85+i*.88;
+    busB(d*1.004,1.84,zz,.051,.63,.77,'black');busB(d*1.034,1.84,zz,.012,.54,.67,i===1&&d<0?'black':'glass');busB(d*1.043,1.84,zz+.31,.024,.57,.037,rim);busB(d*1.043,1.98,zz,.022,.026,.66,'black');
+   }
+   for(const zz of [-1.48,1.41]){
+    busC(d*.84,.425,zz,.416,.416,.26,'black',{rz:Math.PI/2});busC(d*.985,.425,zz,.282,.282,.046,rim,{rz:Math.PI/2});busC(d*1.012,.425,zz,.125,.125,.06,'rust',{rz:Math.PI/2});
+    for(let i=0;i<6;i++){const a=i*TAU/6;busC(d*1.017,.425+.19*Math.cos(a),zz+.19*Math.sin(a),.045,.045,.022,'black',{rz:Math.PI/2});}
+   }
+   // Doors on the passenger/right side: four narrow glazed leaves.
+   if(d===1)for(const center of [-1.97,1.87])for(let i=0;i<4;i++){
+    const z=center+(i-1.5)*.178;
+    busB(1.05,1.37,z,.028,1.45,.16,'black');
+    busB(1.068,1.77,z,.018,.61,.124,'glass');busB(1.068,.92,z,.019,.50,.124,cream);
+   }
+   for(let i=0;i<8;i++){const zz=-2.2+i*.59;busB(d*.984,.61+(i%2)*.025,zz,.028,.075,.23,'rust',{ry:.02*i});}
+   busB(d*.67,.62,-2.575,.15,.26,.046,tail);busB(d*.67,.83,-2.566,.15,.09,.04,turn);
+ }
+ // Cab's two tall windscreen panes, grille, circular headlights and sign.
+ busB(0,1.80,2.545,1.51,.76,.045,'black');busB(0,1.80,2.61,.045,.73,.027,rim);
+ for(const d of [-1,1]){
+  busB(d*.385,1.80,2.575,.71,.67,.028,'glass');busB(d*.59,1.59,2.606,.35,.025,.024,'black',{ry:.025});
+  busC(d*.61,.96,2.58,.15,.15,.065,'black',{rx:Math.PI/2});busC(d*.61,.96,2.62,.132,.132,.039,rim,{rx:Math.PI/2});busC(d*.61,.96,2.645,.109,.109,.025,lamp,{rx:Math.PI/2});
+  busB(d*.78,1.22,2.55,.19,.12,.052,turn);
+  busB(d*.94,1.69,2.40,.10,.20,.12,'black');
+ }
+ busB(0,1.02,2.585,.86,.37,.058,'black');for(let i=0;i<7;i++)busB(0,.875+i*.045,2.623,.77,.019,.019,rim);
+ busB(0,.54,2.595,1.84,.12,.10,'rust');busB(0,.56,-2.595,1.82,.12,.10,'rust');busB(0,.49,2.65,.43,.10,.019,'black');
+ busB(0,2.12,2.531,.91,.16,.045,'black');
+ // Rear split glass and modest roof hatches.
+ busB(0,1.84,-2.535,1.45,.63,.05,'black');busB(-.36,1.84,-2.57,.61,.54,.024,'glass');busB(.36,1.84,-2.57,.61,.54,.024,'black');
+ for(const zz of [-1.19,.88]){busB(0,2.50,zz,.82,.075,.62,'rust');busB(0,2.55,zz,.69,.035,.49,cream);}
  // Actual dead end with concrete and rail blocking old road, and hand-lettered clue.
  fence(-15,31,-9,31);box(-12.2,.8,31.8,3.8,1.6,.65,'concreteDark',{solid:true});sign('КПП ЗАКРЫТ • ОБХОД',-11.2,2.28,32.2,3.4,.46);
  box(10.3,1.05,37.7,1.9,2.1,1.0,'concrete',{solid:true,ry:.2});box(11.9,.63,38.8,1.6,1.26,1.4,'rust',{solid:true,ry:-.16});sign('ВЫШКА 09',10.4,2.42,38.4,1.8,.40);
@@ -258,7 +307,6 @@ export function makeWorld(canvas){
  // Ash, abandoned supplies and photographs make the camp inhabited at human scale.
  for(let i=0;i<4;i++){box(-7.9+i*.21,.69,48.5,.16,.07,.22,i%2?'wood':'fabric');}
  for(let i=0;i<5;i++){cyl(-6.8+i*.19,.66,48.25,.045,.04,.055,'steel');}
- box(12.4,2.29,57.6,2.0,.12,4.88,'rust');for(let i=0;i<7;i++)box(12.4,2.36,55.55+i*.68,2.1,.035,.075,'metal');
  }
  buildPerimeter();
  prop('fieldCache',8,27,'note');prop('deadRoad',-24,24,'note');prop('forestClue',-25,44,'note');prop('warehouseClue',31,33,'note');
@@ -275,7 +323,13 @@ export function makeWorld(canvas){
  part(camp,boxGeo,mat.rust,0,.09,0,.42,.10,.23,0,.2,0);
  const flame=part(camp,coneGeo,mat.amber,0,.26,0,.10,.35,.10);part(camp,boxGeo,mat.wood,-.6,.24,.9,.70,.48,.42);part(camp,boxGeo,mat.fabric,-.6,.51,.9,.46,.11,.29);
  const crew=anthillActors({time:0,routes:{},anthillAt:null}).map(a=>lazyPerson(a.id,a.variant,829390+a.id.charCodeAt(3)));
- anim((t,s,p)=>{const ready=s.routes.anthill==='people'&&s.time-(s.anthillAt??s.time)>=14;camp.visible=ready;flame.scale.y=.35+.13*Math.sin(t*5);const poses=anthillActors(s,s.time);crew.forEach((v,i)=>{const a=poses[i],g=v.g;g.position.set(a.x,terrainHeight(a.x,a.z),a.z);g.rotation.y=a.yaw;g.visible=a.visible&&Math.hypot(a.x-p.x,a.z-p.z)<62;if(g.visible)realizePerson(v).animate(t,{moving:a.moving,speed:a.moving?1.45:0,talking:false});});});
+ anim((t,s,p)=>{const ready=s.routes.anthill==='people'&&s.time-(s.anthillAt??s.time)>=14;camp.visible=ready;flame.scale.y=.35+.13*Math.sin(t*5);const poses=anthillActors(s,s.time);crew.forEach((v,i)=>{const a=poses[i],g=v.g,age=s.time-(s.anthillAt??s.time),route=patrols.get(v.id);
+  // Preserve the scripted evacuation from the halls before allowing the
+  // two non-interactive crew members to take their own walks from camp.
+  const pose=ready&&age>=45&&route?(walkingPoses(s).get(v.id)||a):a;
+  g.position.set(pose.x,terrainHeight(pose.x,pose.z),pose.z);g.rotation.y+=Math.atan2(Math.sin(pose.yaw-g.rotation.y),Math.cos(pose.yaw-g.rotation.y))*.18;
+  g.visible=a.visible&&Math.hypot(pose.x-p.x,pose.z-p.z)<62;
+  if(g.visible)realizePerson(v).animate(t,{moving:pose.moving,speed:pose.speed??(pose.moving?1.45:0),talking:false});});});
 
  // Distant pylons, branching silhouettes, dense weathered foliage at verges.
  function stick(a,b,r,k='wood'){const aa=new T.Vector3(...a),bb=new T.Vector3(...b),mid=aa.clone().lerp(bb,.5);const q=new T.Quaternion().setFromUnitVectors(new T.Vector3(0,1,0),bb.clone().sub(aa).normalize()),e=new T.Euler().setFromQuaternion(q);
@@ -284,14 +338,101 @@ export function makeWorld(canvas){
   for(let j=0;j<16;j++){const a=rand()*TAU,r=Math.sqrt(rand())*95,cx=128+Math.cos(a)*r,cy=128+Math.sin(a)*r;
    for(let i=0;i<60;i++){const t=rand()*TAU,rr=Math.sqrt(rand())*(12+rand()*40),x=cx+Math.cos(t)*rr,y=cy+Math.sin(t)*rr;if(Math.hypot(x-128,y-128)>124)continue;q.fillStyle=colors[Math.floor(rand()*colors.length)];q.beginPath();q.ellipse(x,y,1.0+rand()*2.9,1.5+rand()*5.6,rand()*TAU,0,TAU);q.fill();}}
   const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace;return new T.MeshStandardMaterial({map:tex,alphaTest:.40,side:T.DoubleSide,roughness:1,metalness:0});}
- const leafMat=foliageTexture(),leafGeo=new T.PlaneGeometry(1,1),treeShaft=new T.CylinderGeometry(.66,1,1,7);
- function tree(x,z,h){const y=terrainHeight(x,z),lean=(rand()-.5)*1.3;batch(treeShaft,rand()<.25?mat.birch:mat.bark,x+lean*.33,y+h*.35,z,.13+h*.011,h*.74,.13+h*.011,0,0,-lean*.12);
-  for(let i=0;i<5;i++){const a=rand()*TAU,tx=x+Math.sin(a)*(1+rand()*1.5),tz=z+Math.cos(a)*(1+rand()*1.5),ty=y+h*(.62+rand()*.23);const from=[x,y+h*.36,z],to=[tx,ty,tz];const rr=.055+rand()*.045;
-   const aa=new T.Vector3(...from),bb=new T.Vector3(...to),m=aa.clone().lerp(bb,.5),e=new T.Euler().setFromQuaternion(new T.Quaternion().setFromUnitVectors(new T.Vector3(0,1,0),bb.clone().sub(aa).normalize()));
-   batch(treeShaft,mat.bark,m.x,m.y,m.z,rr,aa.distanceTo(bb),rr,e.x,e.y,e.z);
-   for(let c=0;c<3;c++)batch(leafGeo,leafMat,tx,ty,tz,2.2+rand()*1.3,2.0+rand()*1.7,1,.1,c*Math.PI/3+a,0);
+ // Retain the old shrub texture call and all its world-RNG consumption. The
+ // new tree atlases and secondary branches use a separate deterministic stream:
+ // changing foliage must not move any tree, grass, landmark, field or collider.
+ const leafMat=foliageTexture(),leafGeo=new T.PlaneGeometry(1,1),treeShaft=new T.CylinderGeometry(.66,1,1,7),twigGeo=new T.CylinderGeometry(.48,1,1,4);
+ twigGeo.name='zona-tree-twig';
+ leafGeo.name='zona-vegetation-alpha-card';
+ function plantRng(seed){let n=seed>>>0||1;return()=>((n=(Math.imul(n,1664525)+1013904223)>>>0)/4294967296);}
+ function treeArtRng(x,z,h,salt){return plantRng((Math.imul(Math.round(x*997),73856093)^Math.imul(Math.round(z*991),19349663)^Math.imul(Math.round(h*1009),83492791)^salt)>>>0);}
+ function treeFoliage(needles){
+  const n=512,c=document.createElement('canvas');c.width=c.height=n;const q=c.getContext('2d'),r=plantRng(needles?381173:992341);
+  const broad=['#304633','#435d36','#536c3d','#638044','#73864a','#8e9652','#485933','#6e7642'],pine=['#263f35','#345144','#41614a','#536c4d','#647a52','#42614c','#2e493c'];
+  const ink=needles?pine:broad;const col=()=>ink[Math.floor(r()*ink.length)];
+  function twig(a,b,w=.9){q.strokeStyle='#665a3d';q.lineWidth=w;q.lineCap='round';q.beginPath();q.moveTo(a[0],a[1]);q.lineTo(b[0],b[1]);q.stroke();}
+  function leaf(x,y,angle,len,width){
+   q.save();q.translate(x,y);q.rotate(angle);q.fillStyle=col();q.beginPath();q.moveTo(0,0);
+   q.quadraticCurveTo(-width*.94,-len*.24,-width*.88,-len*.49);
+   q.quadraticCurveTo(-width*.56,-len*.79,0,-len);
+   q.quadraticCurveTo(width*.64,-len*.75,width*.87,-len*.46);
+   q.quadraticCurveTo(width*.70,-len*.20,0,0);q.fill();
+   q.strokeStyle='rgba(190,193,111,.34)';q.lineWidth=.65;q.beginPath();q.moveTo(0,-1);q.lineTo(0,-len*.88);
+   q.moveTo(0,-len*.38);q.lineTo(-width*.48,-len*.60);q.moveTo(0,-len*.53);q.lineTo(width*.44,-len*.70);q.stroke();q.restore();
   }
-  batch(leafGeo,leafMat,x+lean,y+h*.88,z,3.1,3.4,1,0,0,0);batch(leafGeo,leafMat,x+lean,y+h*.88,z,3.1,3.4,1,0,Math.PI/2,0);
+  if(!needles){
+   // Fan-shaped branched shoots, each carrying recognisable, veined leaves.
+   // Their irregular overlapping silhouettes leave small holes to the sky.
+   for(let j=0;j<20;j++){
+    const a=TAU*j/20+(r()-.5)*.24,rad=60+Math.sqrt(r())*150;
+    const sx=256+Math.cos(a)*(9+r()*48),sy=256+Math.sin(a)*(9+r()*48);
+    const ex=256+Math.cos(a)*rad,ey=256+Math.sin(a)*rad;
+    twig([sx,sy],[ex,ey],1.3+r()*1.0);const dx=ex-sx,dy=ey-sy;
+    for(let i=1;i<=8;i++){
+     const f=(i-.4)/8,xx=sx+dx*f,yy=sy+dy*f;
+     for(const side of [-1,1]){
+      const th=a+side*(.66+r()*.70),l=16+r()*31*(1-f*.47),u=xx+Math.cos(th)*l,v=yy+Math.sin(th)*l;
+      if(Math.hypot(u-256,v-256)>241)continue;twig([xx,yy],[u,v],.85);
+      for(let k=0;k<4;k++){
+       const p=(k+.55)/4,lx=xx+(u-xx)*p,ly=yy+(v-yy)*p;
+       const tilt=th+(k%2?1:-1)*(.73+r()*.55),len=9+r()*17;
+       leaf(lx,ly,tilt+Math.PI/2,len,3.5+r()*5.5);
+      }
+      leaf(u,v,th+Math.PI/2,13+r()*10,4+r()*5);
+     }
+    }
+   }
+   for(let j=0;j<108;j++){
+    const a=r()*TAU,rad=Math.sqrt(r())*105,x=256+Math.cos(a)*rad,y=256+Math.sin(a)*rad;
+    leaf(x,y,r()*TAU,10+r()*17,3.8+r()*5.5);
+   }
+  }else{
+   // The atlas represents ONE elongated bough, not a rosette/crude solid
+   // silhouette. A central limb fans into side shoots with thousands of distinct
+   // needle strokes. The fan narrows towards the right-hand branch tip.
+   for(let j=0;j<3;j++){
+    const sx=24+j*10,sy=253+(j-1.5)*12,ex=480-j*31,ey=255+(j-1.5)*54;
+    twig([sx,sy],[ex,ey],1.7-j*.20);
+    const dx=ex-sx,dy=ey-sy,a=Math.atan2(dy,dx);
+    for(let i=1;i<=15;i++){
+     const f=i/16,xx=sx+dx*f,yy=sy+dy*f;
+     for(const side of [-1,1]){
+      const th=a+side*(.56+r()*.45),len=(48+r()*43)*(1-f*.78),u=xx+Math.cos(th)*len,v=yy+Math.sin(th)*len;
+      twig([xx,yy],[u,v],.85);
+      for(let k=0;k<8;k++){
+       const p=(k+.3)/8,lx=xx+(u-xx)*p,ly=yy+(v-yy)*p;
+       for(const d of [-1,1]){
+        const theta=th+d*(.48+r()*.45),h=10+r()*17*(1-p*.40);
+        q.strokeStyle=col();q.lineWidth=1.15+r()*.92;q.lineCap='round';q.beginPath();q.moveTo(lx,ly);
+        q.quadraticCurveTo(lx+Math.cos(theta)*h*.58+d*.5,ly+Math.sin(theta)*h*.58,lx+Math.cos(theta)*h,ly+Math.sin(theta)*h);q.stroke();
+       }
+      }
+     }
+    }
+   }
+  }
+  const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());
+  const m=new T.MeshStandardMaterial({map:tex,alphaTest:needles?.32:.39,side:T.DoubleSide,roughness:.99,metalness:0});
+  m.name=needles?'zona-tree-needle-cards':'zona-tree-leaf-cards';return m;
+ }
+ const broadleafMat=treeFoliage(false),needleMat=treeFoliage(true);
+ function treeBranch(from,to,r,k=mat.bark,geo=treeShaft){
+  const aa=new T.Vector3(...from),bb=new T.Vector3(...to),delta=bb.clone().sub(aa),m=aa.clone().lerp(bb,.5);
+  const e=new T.Euler().setFromQuaternion(new T.Quaternion().setFromUnitVectors(new T.Vector3(0,1,0),delta.clone().normalize()));
+  batch(geo,k,m.x,m.y,m.z,r,delta.length(),r,e.x,e.y,e.z);
+ }
+ function tree(x,z,h){const y=terrainHeight(x,z),lean=(rand()-.5)*1.3,r=treeArtRng(x,z,h,172139);batch(treeShaft,rand()<.25?mat.birch:mat.bark,x+lean*.33,y+h*.35,z,.13+h*.011,h*.74,.13+h*.011,0,0,-lean*.12);
+  for(let i=0;i<5;i++){const a=rand()*TAU,tx=x+Math.sin(a)*(1+rand()*1.5),tz=z+Math.cos(a)*(1+rand()*1.5),ty=y+h*(.62+rand()*.23);const from=[x,y+h*.36,z],to=[tx,ty,tz];const rr=.055+rand()*.045;
+   treeBranch(from,to,rr);
+   // Same world RNG calls, positions and main branch spans as before. Each
+   // branch now carries three differently pitched sprays instead of a solid crown.
+   for(let c=0;c<3;c++){const sw=2.2+rand()*1.3,sh=2.0+rand()*1.7;batch(leafGeo,broadleafMat,tx,ty,tz,sw,sh,1,.06+(r()-.5)*.45,c*Math.PI/3+a,(r()-.5)*.32);}
+   // Small terminal twigs and a tilted outer spray break the familiar X-card outline.
+   const th=a+(r()-.5)*1.65,ex=tx+Math.sin(th)*(.32+r()*.48),ez=tz+Math.cos(th)*(.32+r()*.48),ey=ty+.14+r()*.42;
+   treeBranch([tx-.26*Math.sin(a),ty-.19,tz-.26*Math.cos(a)],[ex,ey,ez],rr*.38,mat.bark,twigGeo);
+   batch(leafGeo,broadleafMat,ex,ey,ez,1.15+r()*.46,1.20+r()*.51,1,.42+r()*.5,th,(r()-.5)*.82);
+  }
+  batch(leafGeo,broadleafMat,x+lean,y+h*.88,z,3.1,3.4,1,.11,0,.1);batch(leafGeo,broadleafMat,x+lean,y+h*.88,z,3.1,3.4,1,-.16,Math.PI/2,-.12);
   block(x,z,.25,.25);
  }
  // Alpha-tested clumps have dozens of individual tapered blades but only a few triangles.
@@ -304,7 +445,33 @@ export function makeWorld(canvas){
  const clear=(x,z,margin=.75)=>!blocks.some(([a,b,s,d])=>Math.abs(x-a)<s+margin&&Math.abs(z-b)<d+margin)&&!Object.values(SPOTS).some(q=>Math.hypot(x-q.x,z-q.z)<2.6);
  const cluster=(x,z)=>.56+.21*Math.sin(x*.14+z*.06)+.18*Math.cos(z*.17-x*.09);
  // Uneven groves, birches at bends, pines in denser woodland, only a few silhouettes around facilities.
- const pineGeo=new T.ConeGeometry(1,1,7);function pine(x,z,h){const y=terrainHeight(x,z);batch(treeShaft,mat.bark,x,y+h*.37,z,.17,h*.73,.17,0,0,.03);for(let i=0;i<6;i++){const level=i/5,r=(1-level*.66)*(h*.23),cy=y+h*(.37+.10*i);batch(leafGeo,leafMat,x,cy,z,r*2.3,h*.24,1,0,0,.12);batch(leafGeo,leafMat,x,cy,z,r*2.3,h*.24,1,0,Math.PI/2,-.12);if(i%2===0)batch(pineGeo,mat.moss,x,cy-.10,z,r*.61,h*.23,r*.61,0,i*.7,0);}block(x,z,.29,.29);}
+ function pine(x,z,h){
+  const y=terrainHeight(x,z),rnd=treeArtRng(x,z,h,773391),turn=rnd()*TAU;
+  // Same trunk base and collision footprint, with a slender continuation near
+  // the top. All six whorls are branch-bearing individual needle sprays.
+  batch(treeShaft,mat.bark,x,y+h*.37,z,.17,h*.73,.17,0,0,.03);
+  batch(treeShaft,mat.bark,x,y+h*.825,z,.055,h*.31,.055,0,0,.018);
+  for(let i=0;i<6;i++){
+   const level=i/5,r=(1-level*.66)*(h*.23),cy=y+h*(.37+.10*i),arms=i<2?4:3;
+   for(let j=0;j<arms;j++){
+    const a=turn+i*2.399+j*TAU/arms+(rnd()-.5)*.29,
+     reach=r*(.76+rnd()*.17),ex=x+Math.sin(a)*reach,ez=z+Math.cos(a)*reach,
+     ey=cy+h*(.025+rnd()*.028);
+    treeBranch([x,cy-h*.035,z],[ex,ey,ez],.024+(1-level)*.028,mat.bark,twigGeo);
+    const cx=x+.58*(ex-x),cz=z+.58*(ez-z),by=cy+h*.014,dir=a-Math.PI/2;
+    // Long axes of the two irregular bough cards follow the real radial branch.
+    // The thin fan is nearly horizontal, with a second slightly drooping spray
+    // in the vertical plane. Upper whorls have fewer arms and smaller spans.
+    batch(leafGeo,needleMat,cx,by,cz,r*(1.86+rnd()*.16),r*(.94+rnd()*.15),1,1.14+rnd()*.24,dir,(rnd()-.5)*.20);
+    batch(leafGeo,needleMat,x+.72*(ex-x),ey+.03,z+.72*(ez-z),r*(1.70+rnd()*.14),h*(.25+rnd()*.035),1,(rnd()-.5)*.40,dir,-.11+(rnd()-.5)*.28);
+   }
+  }
+  // Crooked leader with two needle-bearing sprays, never a geometric cone.
+  const a=turn+8.1;
+  batch(leafGeo,needleMat,x+.08,y+h*.935,z,h*.23,h*.19,1,.20,a,Math.PI/2-.17);
+  batch(leafGeo,needleMat,x+.08,y+h*.935,z,h*.23,h*.19,1,-.16,a+Math.PI/2,Math.PI/2+.11);
+  block(x,z,.29,.29);
+ }
  for(let i=0;i<680;i++){const x=(rand()-.5)*220,z=(rand()-.5)*220;if((!inDistrict(x,z,2)&&!onRoad(x,z)&&rand()<cluster(x,z))||Math.max(Math.abs(x),Math.abs(z))>103){if(clear(x,z,.93)){if(rand()<.44)pine(x,z,5+rand()*5.6);else tree(x,z,4.8+rand()*5.5);}}}
  for(let i=0;i<14700;i++){const x=(rand()-.5)*217,z=(rand()-.5)*217,td=trackDistance(x,z);if(!inDistrict(x,z,.4)&&td>.18&&rand()<cluster(x,z)*1.08)verge(x,z,.33+rand()*.62);else if(td>.25&&td<2.1&&!inDistrict(x,z,0)&&rand()<.88)verge(x,z,.24+rand()*.58);}
  // Deliberate dense clumps follow the most perceptible foreground of meandering roads.
@@ -312,7 +479,7 @@ export function makeWorld(canvas){
  for(let i=0;i<135;i++){const z=64+rand()*32,x=(rand()<.5?-1:1)*(3.1+rand()*6.8);if(clear(x,z,.2))verge(x,z,.36+rand()*.52);}
  const shrubGeo=new T.PlaneGeometry(1,1);for(let i=0;i<390;i++){const x=(rand()-.5)*210,z=(rand()-.5)*210;if(inDistrict(x,z,1)||trackDistance(x,z)<1||!clear(x,z,.28))continue;const y=terrainHeight(x,z),r=.65+rand()*1.1;for(let j=0;j<3;j++)batch(shrubGeo,leafMat,x,y+r*.42,z,r*2,r,1,0,j*Math.PI/3,.13);}
  for(let i=0;i<160;i++){const x=(rand()-.5)*210,z=(rand()-.5)*210;if(!inDistrict(x,z)&&trackDistance(x,z)>.3&&clear(x,z,.25)){const r=.20+rand()*.74;oval(x,terrainHeight(x,z)+r*.14,z,r,r*.44,r*.72,'stone');if(r>.76)block(x,z,r,r*.72);}}
- const puddleMat=M(0x4b514a,{roughness:.16,metalness:.50,transparent:true,opacity:.83});for(let i=0;i<135;i++){const x=(rand()-.5)*200,z=(rand()-.5)*200;if(!inDistrict(x,z)&&trackDistance(x,z)<.1)oval(x,terrainHeight(x,z)+.038,z,.35+rand()*.9,.008,.16+rand()*.65,puddleMat);}
+ const puddleMat=M(0x4b514a,{roughness:.16,metalness:.50,transparent:true,opacity:.83});for(let i=0;i<135;i++){const x=(rand()-.5)*200,z=(rand()-.5)*200;if(!inDistrict(x,z)&&trackDistance(x,z)<.1){const y=terrainHeight(x,z)+.038,rx=.35+rand()*.9,rz=.16+rand()*.65;oval(x,y,z,rx,.008,rz,puddleMat);avoidWater(x,z,rx,rz);}}
  // Human-scale environmental details along the wandering roads: bent signage, standing water,
  // a broken well tower, fallen wood, ruined bus stop and rail debris. No obstacles on the trail.
  function groundBox(x,z,sx,sy,sz,k,options={}){box(x,terrainHeight(x,z)+sy*.5,z,sx,sy,sz,k,options);}
@@ -351,21 +518,62 @@ export function makeWorld(canvas){
   if(candidates)for(const [a,b,s,d] of candidates)if(Math.abs(x-a)<s&&Math.abs(z-b)<d)return false;
   return true;
  }
+ // Build the named people's loops only after all facilities, tree trunks,
+ // puddles and other obstacles exist. Story phases use the persisted clock.
+ const campPeople=[{id:'W41b',d:'anthill',...worldPoint('anthill',-31.2,38.5),ry:0},{id:'W41c',d:'anthill',...worldPoint('anthill',-33,40.5),ry:0}];
+ const {routes:patrols,nav:patrolNav}=makePatrols({people:[...people.map(v=>({...v,d:SPOTS[v.id].d})),...campPeople],districts:DISTRICTS,blocks,avoid:[...npcWater,...FIELDS.map(f=>[f.x,f.z,f.r,f.r])],limit:WORLD_LIMIT});
+ let poseStamp='',poseCache=new Map(),poseClock=-1;
+ function walkingPoses(s){
+  const stamp=s.time+':'+(s.routes.anthill||'')+':'+s.anthillAt;
+  if(stamp===poseStamp)return poseCache;
+  const rows=[];
+  for(const v of people){const route=patrols.get(v.id);if(route&&visibleSpot(s,v.id))rows.push({id:v.id,pose:patrolPose(route,patrolTime(v.id,s))});}
+  if(s.routes.anthill==='people'&&s.time-(s.anthillAt??s.time)>=45)for(const v of campPeople){const route=patrols.get(v.id);if(route)rows.push({id:v.id,pose:patrolPose(route,patrolTime(v.id,s))});}
+  const dt=s.time-poseClock,previous=dt>=0&&dt<=.25?poseCache:null;poseStamp=stamp;poseClock=s.time;poseCache=separatePatrolPoses(rows,patrolNav,{previous,dt:Math.max(0,dt)});return poseCache;
+ }
+ function spotPosition(id,s){
+  const q=SPOTS[id],route=patrols.get(id);if(!route)return q;
+  return walkingPoses(s).get(id)||patrolPose(route,patrolTime(id,s));
+ }
+ function routeHint(id,s){const r=patrols.get(id);if(!r)return '';const d=DISTRICTS.find(v=>v.id===r.d);return patrolSector(d,spotPosition(id,s));}
+ function canTalk(id,s,p){
+  if(!patrols.has(id))return true;
+  const q=spotPosition(id,s),n=Math.max(1,Math.ceil(Math.hypot(q.x-p.x,q.z-p.z)/.15));
+  for(let i=1;i<=n;i++){const f=i/n;if(!isOpen(p.x+(q.x-p.x)*f,p.z+(q.z-p.z)*f))return false;}
+  return true;
+ }
  function resize(){const width=canvas.clientWidth||innerWidth,height=canvas.clientHeight||innerHeight;renderer.setSize(width,height,false);camera.aspect=width/Math.max(1,height);camera.updateProjectionMatrix();}
  window.addEventListener('resize',resize);resize();renderer.shadowMap.needsUpdate=true;
- let lastLights=-10,lastWeather=-10,lastShadow=[1e6,1e6],lastChunks=[1e6,1e6],quality='cinema';
- function draw(p,s,time=s.time){
+ let lastLights=-10,lastWeather=-10,lastShadow=[1e6,1e6],lastChunks=[1e6,1e6],quality='cinema',lastNpcShadow=-10,nearWalker=false,shadowDialog='';
+ function draw(p,s,time=s.time,{walking=true,dialogId=''}={}){
   const t=Number.isFinite(time)?time:0;clock.value=t;const h=terrainHeight(p.x,p.z);camera.position.set(p.x,h+1.66+(p.bob||0),p.z);sky.position.copy(camera.position);camera.rotation.order='YXZ';camera.rotation.set(p.pitch||0,p.yaw||0,0);
   if(t-lastLights>.3||t<lastLights){lastLights=t;const selected=lightSpecs.map(l=>({l,d:Math.hypot(l.x-p.x,l.z-p.z)})).sort((a,b)=>a.d-b.d).slice(0,4);for(let i=0;i<4;i++){let l=lightPool[i],q=selected[i];if(!q||q.d>q.l.dist*1.45){l.intensity=0;continue;}l.position.set(q.l.x,q.l.y,q.l.z);l.color.set(q.l.color);l.intensity=q.l.intensity*Math.max(.2,1-(q.d/q.l.dist)*.25);l.distance=q.l.dist;}}
   if(Math.abs(t-lastWeather)>.5){lastWeather=t;const q=.5+.5*Math.sin(t*.038-1.1),mist=.5+.5*Math.cos(t*.057);scene.fog.density=(quality==='cinema'?.0115:.018)+.0075*mist;scene.fog.color.setRGB(.45+.075*q,.51+.055*q,.47+.045*q,T.SRGBColorSpace);sun.intensity=2.12+.55*q;hemi.intensity=1.72+.23*q;for(const v of fogSprites){const d=Math.hypot(p.x-v.x,p.z-v.z);v.q.position.x=v.x+Math.sin(t*.046+v.z)*2.1;v.q.material.opacity=(quality==='cinema'?.34:.24)*mist*smooth(8,28,d)*(1-smooth(57,105,d));}}
   if(Math.hypot(p.x-lastChunks[0],p.z-lastChunks[1])>4){lastChunks=[p.x,p.z];const range=quality==='cinema'?123:83;for(const a of chunks){const d=Math.hypot(a.bound.center.x-p.x,a.bound.center.z-p.z)-a.bound.radius;a.mesh.visible=d<(a.vegetation?(quality==='cinema'?85:55):range);}}
-  if(quality==='cinema'&&Math.hypot(p.x-lastShadow[0],p.z-lastShadow[1])>6){lastShadow=[p.x,p.z];sun.position.set(p.x-38,49,p.z-29);sun.target.position.set(p.x,0,p.z);sun.target.updateMatrixWorld();renderer.shadowMap.needsUpdate=true;}
-  for(const item of people){const {id,g,ry,x,z}=item,dist=Math.hypot(x-p.x,z-p.z);g.visible=visibleSpot(s,id)&&dist<62;if(!g.visible)continue;if(dist<4.2){const target=Math.atan2(p.x-x,p.z-z);g.rotation.y+=Math.atan2(Math.sin(target-g.rotation.y),Math.cos(target-g.rotation.y))*.11;}else g.rotation.y+=Math.atan2(Math.sin(ry-g.rotation.y),Math.cos(ry-g.rotation.y))*.035;realizePerson(item).animate(t,{moving:false,speed:0,talking:dist<3.0});}
+  if(quality==='cinema'&&Math.hypot(p.x-lastShadow[0],p.z-lastShadow[1])>6){lastShadow=[p.x,p.z];sun.position.set(p.x-38,49,p.z-29);sun.target.position.set(p.x,0,p.z);sun.target.updateMatrixWorld();renderer.shadowMap.needsUpdate=true;lastNpcShadow=s.time;}
+  let walkingNear=false;
+  for(const item of people){
+   const {id,g,ry}=item,pose=spotPosition(id,s),x=pose.x,z=pose.z,dist=Math.hypot(x-p.x,z-p.z);g.visible=visibleSpot(s,id)&&dist<62;
+   g.position.set(x,terrainHeight(x,z),z);if(!g.visible)continue;
+   const moving=walking&&pose.moving,turnToPlayer=dialogId===id||(!moving&&dist<4.2);if(moving&&dist<24)walkingNear=true;
+   const target=turnToPlayer?Math.atan2(p.x-x,p.z-z):pose.yaw??ry;
+   // Smooth orientation across corners; position is the deterministic path
+   // sample shared with interactions and approximate directions on the map.
+   g.rotation.y+=Math.atan2(Math.sin(target-g.rotation.y),Math.cos(target-g.rotation.y))*(moving?.20:.11);
+   realizePerson(item).animate(t,{moving,speed:pose.speed||0,talking:turnToPlayer&&dist<3.0});
+  }
   for(const fn of animations)fn(t,s,p);
+  // Cached directional shadows must also follow nearby walking people when
+  // the player stands still. Refresh sparingly in cinema mode, once at a
+  // dialogue or movement stop, while smooth mode retains cheap contact shadows.
+  if(quality==='cinema'&&((walkingNear&&(s.time-lastNpcShadow>=1.15||s.time<lastNpcShadow))||(nearWalker&&!walkingNear)||(dialogId&&shadowDialog!==dialogId))){
+   renderer.shadowMap.needsUpdate=true;lastNpcShadow=s.time;
+  }
+  nearWalker=walkingNear;shadowDialog=dialogId;
   for(const {f,g,m,inner} of fieldModels){const ph=phase(t,f.period);m.color.set(ph.stable?0x55c5ae:0xe9a260);m.opacity=ph.stable?.13:.40;inner.rotation.z=t*.24;g.scale.setScalar(1+.025*Math.sin(t*2));}
   const ro=roamersAt(t);roaming.forEach(({g,orb,ring},i)=>{const q=ro[i];g.position.set(q.x,terrainHeight(q.x,q.z),q.z);orb.rotation.y=t*.6+i;orb.position.y=.85+.12*Math.sin(t*2+i);ring.rotation.z=t*.25;});
   renderer.render(scene,camera);
  }
- function setQuality(q){quality=q;lastShadow=[1e6,1e6];lastChunks=[1e6,1e6];camera.far=q==='cinema'?180:120;camera.updateProjectionMatrix();renderer.setPixelRatio(q==='cinema'?Math.min(1.45,devicePixelRatio||1):Math.min(.78,devicePixelRatio||1));renderer.shadowMap.enabled=q==='cinema';renderer.shadowMap.needsUpdate=true;resize();}
- return {scene,camera,renderer,isOpen,draw,resize,setQuality,blocks,modelIds:[...models.keys()]};
+ function setQuality(q){quality=q;lastNpcShadow=-10;lastShadow=[1e6,1e6];lastChunks=[1e6,1e6];camera.far=q==='cinema'?180:120;camera.updateProjectionMatrix();renderer.setPixelRatio(q==='cinema'?Math.min(1.45,devicePixelRatio||1):Math.min(.78,devicePixelRatio||1));renderer.shadowMap.enabled=q==='cinema';renderer.shadowMap.needsUpdate=true;resize();}
+ return {scene,camera,renderer,isOpen,draw,resize,setQuality,spotPosition,routeHint,canTalk,patrols,patrolNav,npcWater,blocks,modelIds:[...models.keys()]};
 }

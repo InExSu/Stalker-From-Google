@@ -97,12 +97,26 @@ function districtKit(w){
  function tree(x,z,h=4.8){if(w.tree){w.tree(x,z,h);return;}
   c(x,h*.37,z,.065,.17,h*.74,'wood');c(x,h*.74,z,.025,.075,h*.52,'wood');
   const g=new T.Group();g.position.set(x,0,z);scene.add(g);
-  const canopy=new T.DodecahedronGeometry(1,1),bark=new T.CylinderGeometry(.045,.075,1,7);
+  const bark=new T.CylinderGeometry(.045,.075,1,7);
+  // A leaf has a curved raised midrib, pointed outline and two sloped halves.
+  const geo=new T.BufferGeometry();
+  geo.setAttribute('position',new T.Float32BufferAttribute([0,-.55,0,-.38,-.04,.025,0,.60,0,.37,-.01,-.015,0,.01,.16],3));
+  geo.setIndex([0,1,4,1,2,4,2,3,4,3,0,4]);geo.computeVertexNormals();
+  const leafMats=[new T.MeshStandardMaterial({color:0x51683b,roughness:.96,side:T.DoubleSide}),new T.MeshStandardMaterial({color:0x75844a,roughness:.97,side:T.DoubleSide})];
+  let seed=(Math.imul(Math.round(x*997),73856093)^Math.imul(Math.round(z*991),19349663)^Math.round(h*1009)^381173)>>>0||1;
+  const r=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296),matrices=[[],[]],o=new T.Object3D();
   for(let i=0;i<5;i++){
     const a=2.399*i+z,d=.45+i*.13,y=h*(.52+i*.075),end=new T.Vector3(Math.cos(a)*d,y+.55,Math.sin(a)*d),origin=new T.Vector3(0,y-.8,0);
     const branch=new T.Mesh(bark,mat.wood);branch.position.copy(origin).add(end).multiplyScalar(.5);branch.scale.y=end.distanceTo(origin);branch.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),end.clone().sub(origin).normalize());g.add(branch);
-    const leaf=new T.Mesh(canopy,mat.moss);leaf.position.copy(end);leaf.scale.set(.69+i*.045,.65,.56+i*.05);leaf.rotation.set(i*.72,a,1.4);g.add(leaf);
+    for(let j=0;j<38;j++){
+      const angle=r()*Math.PI*2,t=Math.sqrt(r())*(.57+i*.035),size=.15+r()*.13;
+      o.position.set(end.x+Math.cos(angle)*t,end.y+(r()-.5)*1.02,end.z+Math.sin(angle)*t);
+      o.rotation.set((r()-.5)*2.1,r()*Math.PI*2,(r()-.5)*2.5);
+      o.scale.set(size*(.8+r()*.35),size*(.9+r()*.4),size);o.updateMatrix();
+      matrices[j%4?0:1].push(o.matrix.clone());
+    }
   }
+  for(let i=0;i<2;i++){const m=new T.InstancedMesh(geo,leafMats[i],matrices[i].length);matrices[i].forEach((a,j)=>m.setMatrixAt(j,a));m.instanceMatrix.needsUpdate=true;m.receiveShadow=true;g.add(m);}
   g.castShadow=true;
  }
  function verge(x,z){if(w.verge){w.verge(x,z,.48);return;}
@@ -112,23 +126,161 @@ function districtKit(w){
  function junctionLight(x,z,color=0xddb06a){
   b(x,2.5,z,.115,5,.12,'rust');beam(x,4.87,z,1.2,.1,.13,'rust');beam(x+.47,4.75,z,.42,.18,.28,'black');beam(x+.47,4.63,z,.36,.065,.22,'amber');w.light(x+.47,4.48,z,color,2,10);
  }
+ // Original civil vehicles from the Soviet 1980s. Each model is built
+ // in the inherited compact footprint; static geometry coalesces by material.
+ // No outside meshes or photo textures; model-year visual references in release notes.
+ function vehicleKit(x,z,ry=0){
+  const g=new T.Group();g.position.set(x,0,z);g.rotation.y=ry;scene.add(g);
+  const bins=new Map(),paint=(col,roughness=.74,metalness=.2)=>new T.MeshStandardMaterial({color:col,roughness,metalness});
+  const oldPaint=(col)=>{const m=mat.steel.clone();m.color.set(col);m.onBeforeCompile=mat.steel.onBeforeCompile;m.customProgramCacheKey=mat.steel.customProgramCacheKey;return m;};
+  const blue=oldPaint(0x75afc3),ochre=oldPaint(0xd9bd86),wine=oldPaint(0xad7565),rubber=paint(0x292a27,.98,.01),chrome=paint(0xb7b9ac,.44,.74),headlamp=paint(0xc9c9ad,.28,.36),indicator=paint(0xa66e32,.42,.12),taillamp=paint(0x743c2e,.43,.14),seat=paint(0x493d32,.94,0);
+  const boxGeo=new T.BoxGeometry(1,1,1),sphereGeo=new T.SphereGeometry(1,18,12);
+  const cylGeo=new T.CylinderGeometry(1,1,1,20),torusGeo=new T.TorusGeometry(1,.17,9,24);
+  const tmp=new T.Object3D();
+  const resolve=k=>typeof k==='string'?mat[k]:k;
+  function add(geo,k,xx=0,y=0,zz=0,sx=1,sy=1,sz=1,rx=0,ry=0,rz=0){
+   const m=resolve(k);if(!m)return;
+   tmp.position.set(xx,y,zz);tmp.scale.set(sx,sy,sz);tmp.rotation.set(rx,ry,rz);tmp.updateMatrix();
+   const q=geo.index?geo.toNonIndexed():geo.clone();q.applyMatrix4(tmp.matrix);
+   if(!q.hasAttribute('normal'))q.computeVertexNormals();
+   const a=bins.get(m)||{p:[],n:[],u:[]};bins.set(m,a);
+   a.p.push(...q.attributes.position.array);a.n.push(...q.attributes.normal.array);
+   if(q.attributes.uv)a.u.push(...q.attributes.uv.array);else for(let i=0;i<q.attributes.position.count;i++)a.u.push(0,0);
+   q.dispose();
+  }
+  const box=(x,y,z,sx,sy,sz,k,rx=0,ry=0,rz=0)=>add(boxGeo,k,x,y,z,sx,sy,sz,rx,ry,rz);
+  const ell=(x,y,z,sx,sy,sz,k)=>add(sphereGeo,k,x,y,z,sx,sy,sz);
+  const cy=(x,y,z,r,h,k,rx=0,rz=0)=>add(cylGeo,k,x,y,z,r,h,r,rx,0,rz);
+  function bar(a,b,r,k){const v=new T.Vector3(...a),d=new T.Vector3(...b),mid=v.clone().lerp(d,.5),rot=new T.Euler().setFromQuaternion(new T.Quaternion().setFromUnitVectors(new T.Vector3(0,1,0),d.clone().sub(v).normalize()));add(cylGeo,k,mid.x,mid.y,mid.z,r,v.distanceTo(d),r,rot.x,rot.y,rot.z);}
+  // Closed chamfered section hull. Cross-sections are original dimensional
+  // approximations, not scanned photographs or borrowed automotive CAD.
+  function loft(rows,k,dx=0){
+   const verts=[],ix=[],uv=[];
+   for(const [z,r,low,hi,ch=.07] of rows){
+    const c=Math.min(ch,r*.45,(hi-low)*.45);
+    for(const [x,y] of [[-r+c,low],[r-c,low],[r,low+c],[r,hi-c],[r-c,hi],[-r+c,hi],[-r,hi-c],[-r,low+c]]){verts.push(x+dx,y,z);uv.push(x*.7,y*.7);}
+   }
+   for(let j=0;j<rows.length-1;j++)for(let i=0;i<8;i++){const a=j*8+i,b=j*8+(i+1)%8,c=a+8,d=b+8;ix.push(a,b,c,b,d,c);}
+   const e=(rows.length-1)*8;for(let i=1;i<7;i++){ix.push(0,i+1,i,e,e+i,e+i+1);}
+   const geom=new T.BufferGeometry();geom.setAttribute('position',new T.Float32BufferAttribute(verts,3));geom.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geom.setIndex(ix);geom.computeVertexNormals();add(geom,k);geom.dispose();
+  }
+  function poly(points,k){
+   const n=points.length,verts=[...points.flat(),...points.flat()],idx=[],uv=[];for(let j=0;j<2;j++)for(let i=0;i<n;i++){uv.push(i%2,i<2?0:1);if(i>1){if(j===0)idx.push(0,i-1,i);else idx.push(n,n+i,n+i-1);}}
+   const geom=new T.BufferGeometry();geom.setAttribute('position',new T.Float32BufferAttribute(verts,3));geom.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geom.setIndex(idx);geom.computeVertexNormals();add(geom,k);geom.dispose();
+  }
+  function wheel(x,z,r,thick,d,spokes=false){
+   const y=r+.008;const torusR=r/1.17;
+   add(torusGeo,rubber,x,y,z,torusR,torusR,thick/.34,0,Math.PI/2,0);
+   if(!spokes)cy(x,y,z,r*.77,thick*.72,rubber,0,Math.PI/2);
+   const surf=x+d*thick*.53;
+   if(!spokes)cy(surf,y,z,r*.66,.035,chrome,0,Math.PI/2);else add(torusGeo,chrome,surf,y,z,r*.63,r*.63,.085,0,Math.PI/2,0);cy(surf+d*.021,y,z,r*.30,.055,'metal',0,Math.PI/2);
+   if(spokes){
+    for(let i=0;i<16;i++){const a=i*Math.PI/8,q=a+.18;bar([surf,y+Math.cos(q)*r*.19,z+Math.sin(q)*r*.19],[surf,y+Math.cos(a)*r*.59,z+Math.sin(a)*r*.59],.009,chrome);}
+   }else for(let i=0;i<6;i++){const a=i*Math.PI/3;cy(surf+d*.027,y+Math.cos(a)*r*.43,z+Math.sin(a)*r*.43,r*.079,.021,'black',0,Math.PI/2);}
+   for(let i=0;i<5;i++){const a=i*2*Math.PI/5;cy(surf+d*.055,y+Math.cos(a)*r*.2,z+Math.sin(a)*r*.2,r*.043,.018,chrome,0,Math.PI/2);}
+  }
+  function lens(x,y,z,r,k=headlamp){cy(x,y,z,r+.023,.052,'black',Math.PI/2);cy(x,y,z+.035,r+.008,.035,chrome,Math.PI/2);cy(x,y,z+.055,r,.025,k,Math.PI/2);}
+  function finish(){for(const [m,a] of bins){const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(a.p,3));geo.setAttribute('normal',new T.Float32BufferAttribute(a.n,3));geo.setAttribute('uv',new T.Float32BufferAttribute(a.u,2));geo.computeBoundingSphere();const mesh=new T.Mesh(geo,m);mesh.castShadow=true;mesh.receiveShadow=true;g.add(mesh);}}
+  return {box,ell,cy,bar,loft,poly,wheel,lens,finish,paint,blue,ochre,wine,chrome,headlamp,indicator,taillamp,seat,rubber};
+ }
  function vehicle(x,z,kind='truck',ry=0){
   const l=kind==='truck'?4.4:3.3,wide=kind==='truck'?1.9:1.55;
-  // Axis-aligned footprints are used by design; caller leaves free bypass. 
-  w.block(x,z,wide+.25,l+.25);const k=kind==='truck'?'green':'rust';
-  beam(x,.71,z,wide,.42,l,k);beam(x,1.04,z+.91,wide-.13,.68,1.63,k);
-  beam(x,1.62,z+.89,wide-.18,.48,1.38,k);
-  beam(x,1.63,z+1.51,wide-.30,.37,.045,'glass');for(const d of [-1,1]){beam(x+d*(wide/2-.035),1.60,z+.9,.05,.38,.96,'glass');for(const zz of [z-l*.30,z+l*.33]){c(x+d*wide*.5,.43,zz,.43,.43,.26,'black',{rz:Math.PI/2});c(x+d*(wide*.5+.15),.43,zz,.25,.25,.055,'steel',{rz:Math.PI/2});}}
-  if(kind==='truck'){beam(x,1.14,z-1.10,wide,.18,2.08,'wood');for(const d of [-1,1]){beam(x+d*(wide/2-.07),1.49,z-1.1,.12,.52,2.10,'rust');for(let i=0;i<3;i++)beam(x+d*wide/2,1.30,z-1.85+i*.71,.15,.64,.06,'metal');}}
-  else beam(x,1.14,z-.64,wide-.17,.46,1.73,'rust');
-  beam(x,.62,z+l/2,wide,.18,.20,'black');for(const d of [-1,1])beam(x+d*(wide/2-.22),1.06,z+l/2,.25,.19,.075,'amber');
+  w.block(x,z,wide+.25,l+.25); // original immutable collision footprint
+  const v=vehicleKit(x,z,ry),{box,ell,cy,bar,loft,poly,wheel,lens,finish,blue,ochre,wine,chrome,indicator,taillamp,seat,rubber}=v;
+  if(kind==='truck'){
+   // GAZ-53-12, civilian flatbed and 1985–86 radiator style.
+   const k=x>0?blue:mat.green;
+   box(0,.57,0,1.26,.24,4.14,'black');
+   for(const d of [-1,1])for(const zz of [-1.34,1.24])wheel(d*.83,zz,.42,.25,d);
+   // Front wings and long rounded bonnet separate from high cabin.
+   for(const d of [-1,1]){
+    ell(d*.69,.87,1.24,.28,.19,.59,k);
+    box(d*.79,.58,.13,.34,.12,.62,'metal');box(d*.88,.50,.13,.11,.08,.51,'rust');
+   }
+   loft([[.37,.59,.65,1.35,.13],[.65,.58,.65,1.34,.14],[1.4,.51,.68,1.30,.12],[2.04,.60,.63,1.18,.11]],k);
+   box(0,1.34,.96,.63,.035,1.25,chrome);
+   loft([[-.62,.78,.62,1.98,.13],[-.47,.86,.63,2.14,.16],[.24,.88,.62,2.12,.15],[.66,.77,.62,1.91,.16]],k);
+   // Front cab with sloped split windscreen, side window frames and door trims.
+   for(const d of [-1,1]){
+    poly([[d*.045,1.45,.70],[d*.62,1.45,.70],[d*.60,1.85,.70],[d*.045,1.89,.70]],'glass');
+    bar([d*.045,1.45,.712],[d*.62,1.45,.712],.024,'black');bar([d*.60,1.85,.712],[d*.045,1.89,.712],.024,'black');bar([d*.62,1.45,.712],[d*.60,1.85,.712],.022,'black');
+    poly([[d*.895,1.44,-.44],[d*.895,1.44,.37],[d*.891,1.84,.37],[d*.891,1.93,-.40]],'glass');
+    box(d*.862,1.24,-.11,.025,.048,.22,chrome);box(d*.87,.96,-.13,.027,.41,.035,'rust');
+    bar([d*.78,1.59,.48],[d*.98,1.65,.64],.025,chrome);box(d*.98,1.65,.64,.06,.20,.14,'black');
+    box(d*.91,.72,-.90,.13,.30,.45,'rust');
+    lens(d*.62,1.045,2.06,.14);box(d*.79,1.28,2.050,.18,.11,.055,indicator);
+   }
+   box(0,.99,2.065,1.0,.38,.07,chrome);box(0,.99,2.109,.77,.255,.025,'black');
+   for(let i=0;i<9;i++)box(-.34+i*.085,.99,2.125,.038,.24,.021,'metal');
+   box(0,.55,2.13,1.81,.16,.13,'steel');box(0,.50,2.208,.45,.12,.021,'black');
+   // timber/metal sideboards, ribbing, wooden cargo deck and rear latches.
+   box(0,.99,-1.37,1.85,.13,1.86,'wood');
+   for(const d of [-1,1]){
+    for(let j=0;j<3;j++)box(d*.89,1.11+j*.135,-1.40,.07,.124,1.86,j===1?'rust':'green');
+    for(let i=0;i<4;i++)box(d*.943,1.26,-2.27+i*.54,.044,.48,.075,'rust');
+   }
+   for(let j=0;j<3;j++)box(0,1.11+j*.135,-2.28,1.72,.124,.063,'green');
+   for(let i=0;i<8;i++)box(-.77+i*.22,1.067,-1.37,.018,.014,1.75,'black');
+   box(0,.56,-2.21,1.65,.13,.10,'rust');for(const d of [-1,1]){box(d*.71,.73,-2.34,.16,.10,.03,taillamp);box(d*.65,1.26,-2.328,.065,.37,.025,'rust');}
+  }else{
+   // VAZ-2106 "Zhiguli": three-box sedan, four round headlights,
+   // twin chrome bumper, four doors and characteristic tail-light clusters.
+   const k=x>0?ochre:wine;
+   const bodyRows=[[-1.60,.66,.47,.94,.07],[-1.40,.73,.47,1.00,.07],[-.70,.73,.47,1.00,.07],[.55,.73,.47,1.00,.07],[1.48,.70,.47,.94,.07],[1.61,.64,.49,.89,.06]];
+   box(0,.42,0,1.03,.22,2.98,'black');loft(bodyRows,k);
+   // Cabin is a separate low trapezoid; sloped windscreens and six pillars.
+   loft([[-.96,.63,.96,1.04,.025],[-.52,.59,1.0,1.43,.055],[.28,.59,1.0,1.43,.055],[.76,.62,.97,1.04,.025]],k);
+   poly([[-.56,1.045,.785],[.56,1.045,.785],[.52,1.37,.405],[-.52,1.37,.405]],'glass');bar([-.56,1.045,.797],[.56,1.045,.797],.012,'black');bar([-.52,1.37,.416],[.52,1.37,.416],.012,'black');
+   poly([[-.56,1.045,-.98],[.56,1.045,-.98],[.52,1.37,-.66],[-.52,1.37,-.66]],'glass');
+   for(const d of [-1,1]){
+    const xx=d*.608;
+    poly([[xx,1.04,-.87],[xx,1.04,-.18],[d*.596,1.365,-.18],[d*.589,1.36,-.51]],'glass');
+    poly([[xx,1.04,-.10],[xx,1.04,.65],[d*.589,1.36,.27],[d*.596,1.365,-.10]],'glass');
+    for(const zz of [-1.03,1.02])wheel(d*.64,zz,.31,.21,d);
+    for(const zz of [-.90,-.12,.65])box(d*.738,.73,zz,.017,.41,.019,'black');
+    for(const zz of [-.57,.18])box(d*.746,.9,zz,.023,.039,.14,chrome);
+    box(d*.735,.62,0,.026,.045,2.89,chrome);
+    box(d*.69,1.10,.58,.10,.15,.13,'black');box(d*.74,1.10,.58,.022,.112,.10,chrome);
+    // headlamp pair on outlined square black housings, front indicators.
+    box(d*.46,.79,1.616,.49,.26,.055,'black');for(const off of [-.117,.117])lens(d*.46+off,.80,1.649,.089);
+    box(d*.54,.59,1.65,.23,.084,.043,indicator);
+    box(d*.52,.79,-1.616,.32,.18,.035,'black');box(d*.595,.79,-1.642,.14,.13,.021,taillamp);box(d*.445,.79,-1.641,.12,.13,.021,indicator);
+   }
+   box(0,.79,1.64,.42,.23,.046,'black');for(let i=0;i<7;i++)box(-.17+i*.056,.79,1.669,.016,.205,.02,chrome);
+   for(const d of [-1,1]){box(0,.48,d*1.65,1.44,.105,.10,chrome);box(0,.47,d*1.71,.41,.08,.025,'black');}
+   box(0,1.006,1.11,.022,.016,.67,chrome);box(0,.998,-1.24,1.16,.015,.022,'black');
+   // Lower worn wheel arches and naturally irregular rust marks.
+   for(const d of [-1,1])for(let i=0;i<4;i++)box(d*.735,.53+(i%2)*.035,-.66+i*.38,.012,.07,.12,'rust',.14*i);
+  }
+  finish();
  }
  function oldMotorbike(x,z){
-  w.block(x,z,1.95,2.9);
-  c(x,.50,z-1.0,.48,.48,.23,'black',{rz:Math.PI/2});c(x,.50,z+1.0,.48,.48,.23,'black',{rz:Math.PI/2});c(x+1.0,.50,z+.25,.48,.48,.23,'black',{rz:Math.PI/2});
-  for(const zz of [z-1,z+1])c(x+.13,.50,zz,.34,.34,.07,'steel',{rz:Math.PI/2});c(x+1.14,.50,z+.25,.32,.32,.07,'steel',{rz:Math.PI/2});
-  beam(x,.73,z,.26,.22,2.0,'rust');beam(x,1.13,z+.25,.62,.45,.86,'green');beam(x,1.09,z-.53,.50,.16,.71,'fabric');c(x,1.04,z+1.03,.055,.055,1.04,'steel',{rx:-.24});beam(x,1.59,z+.86,.98,.085,.11,'steel');c(x,1.28,z+1.17,.23,.23,.19,'amber',{rx:Math.PI/2});
-  beam(x+.90,.81,z-.10,.78,.49,1.48,'green');beam(x+.90,1.10,z-.35,.67,.20,.71,'fabric');beam(x+.90,1.06,z+.45,.70,.18,.36,'steel');
+  w.block(x,z,1.95,2.9); // unchanged, includes sidecar
+  const {box,ell,cy,bar,loft,poly,wheel,lens,finish,chrome,seat,rubber}=vehicleKit(x,z);
+  // Ural M-67-36 civilian sidecar, 1976–83 production family.
+  // Three spoked wheels, wide fenders, teardrop tank, low opposing cylinders.
+  for(const z of [-.82,.88])wheel(-.38,z,.43,.20,1,true);
+  wheel(.71,.03,.43,.20,1,true);
+  for(const zz of [-.82,.88]){ell(-.38,.86,zz,.16,.10,.46,'green');bar([-.49,.44,zz],[-.49,.85,zz],.033,chrome);}
+  bar([-.38,.45,-.82],[-.38,.79,-.22],.05,'black');bar([-.38,.45,.88],[-.38,1.34,.45],.055,chrome);
+  bar([-.39,.79,-.22],[-.39,1.26,.46],.055,'black');bar([-.39,.60,-.65],[-.39,.53,.45],.06,'black');
+  for(const d of [-1,1]){bar([-.38+d*.10,.53,.82],[-.38+d*.14,1.27,.50],.034,chrome);bar([-.38+d*.10,.51,-.82],[-.38+d*.15,.96,-.53],.035,'metal');}
+  ell(-.38,1.13,.18,.25,.23,.46,'green');cy(-.38,1.35,.20,.07,.035,chrome);
+  ell(-.38,1.02,-.40,.22,.11,.31,seat);ell(-.38,1.03,-.73,.19,.085,.20,seat);
+  for(const d of [-1,1]){box(-.38+d*.28,.69,-.02,.30,.25,.24,'metal');for(let i=0;i<6;i++)box(-.38+d*(.18+i*.045),.69,-.02,.027,.28,.27,chrome);}
+  ell(-.38,.70,-.06,.17,.22,.22,'metal');
+  bar([-.38,1.36,.45],[-.84,1.48,.47],.032,chrome);bar([-.38,1.36,.45],[.08,1.48,.47],.032,chrome);
+  bar([-.84,1.48,.47],[-.91,1.47,.39],.045,rubber);bar([.08,1.48,.47],[.16,1.47,.39],.045,rubber);
+  lens(-.38,1.31,.69,.15);box(-.38,.85,-1.24,.13,.095,.055,'red');
+  for(const d of [-1,1]){bar([-.38+d*.22,.54,-.27],[-.38+d*.25,.45,-1.07],.04,chrome);}
+  // Boat-shaped open passenger pod in olive enamel; separate curved
+  // mudguard, seat back, interior footwell and luggage rack.
+  loft([[-1.06,.23,.50,.77,.12],[-.76,.46,.39,.87,.14],[.42,.47,.38,.84,.16],[.77,.40,.48,.78,.14],[1.10,.09,.55,.69,.06]],'green',.49);
+  ell(.52,.85,-.37,.32,.084,.25,seat);ell(.52,1.00,-.62,.32,.26,.085,seat);
+  box(.52,.82,-.72,.68,.07,.34,'green');ell(.71,.85,.03,.18,.12,.49,'green');
+  for(const d of [-1,1])bar([.52+d*.33,.91,-.77],[.52+d*.33,.91,-.40],.024,chrome);
+  bar([-.14,.51,-.52],[.45,.50,-.52],.04,'metal');bar([-.14,.52,.52],[.45,.50,.28],.04,'metal');
+  finish();
  }
  // A small original environmental vocabulary, all using shared procedural
  // materials. Decorative fragments are deliberately outside interaction lanes.
@@ -339,11 +491,6 @@ function buildZed(w){
     c(x+.42,.67,-34.73,.038,.038,1.04,'black');
  }
  sign('АЗС № 7 / ЧАЯ НЕ БУДЕТ',-46.45,3.40,-33.32,5.5,.34);
- // Sidecar silhouette details: spoke wheels, curved tank, seat stitching,
- // luggage rack. No functional weaponry or technical apparatus.
- for(const zz of [-31.1,-29.1])for(let i=0;i<8;i++){const a=i*Math.PI/4;b(-48.3+.16,.5+.18*Math.cos(a),zz+.18*Math.sin(a),.018,.11,.025,'steel',{ry:a});}
- for(let i=0;i<4;i++)b(-48.3,1.18,-30.75+i*.13,.47,.03,.035,'rust');
- b(-47.42,1.23,-30.52,.62,.06,.35,'steel');
  // A lived-in pizza stop: open carton with folded lid, cups and paper
  // on the existing table, conversationally scaled rather than billboard.
  b(-43.8,1.16,-30.7,.99,.08,.97,'wood');b(-43.8,1.53,-31.18,1.0,.62,.07,'wood',{ry:.04});

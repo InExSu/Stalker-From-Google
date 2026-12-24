@@ -86,9 +86,12 @@ export function boot(){
   g.save();g.translate(X(p.x),Z(p.z));g.rotate(-p.yaw);g.fillStyle='#fff0c5';g.strokeStyle='#14251e';g.lineWidth=mini?1:2;const tip=mini?5.7:10;g.beginPath();g.moveTo(0,-tip);g.lineTo(-tip*.65,tip*.65);g.lineTo(0,tip*.30);g.lineTo(tip*.65,tip*.65);g.closePath();g.fill();g.stroke();g.restore();
   g.fillStyle='#e3d9ac';g.textAlign='right';g.font='bold '+(mini?7:11)+'px monospace';g.fillText('С ↑',W-7,mini?8:12);
  }
- function updateMap(){paintMap($('big-map'));$('map-list').innerHTML=DISTRICTS.map(d=>'<div class="'+(s.visited.includes(d.id)?'seen':'')+'"><b>'+esc(d.name)+'</b> · '+(s.routes[d.id]?'решение принято':s.visited.includes(d.id)?'посещён':'не исследован')+'</div>').join('');}
+ function updateMap(){paintMap($('big-map'));$('map-list').innerHTML=DISTRICTS.map(d=>{
+  const seen=s.visited.includes(d.id),hints=seen?Object.values(SPOTS).filter(q=>q.d===d.id&&visibleSpot(s,q.id)&&world.routeHint(q.id,s)).map(q=>esc(q.label)+' — '+esc(world.routeHint(q.id,s))):[];
+  return '<div class="'+(seen?'seen':'')+'"><b>'+esc(d.name)+'</b> · '+(s.routes[d.id]?'решение принято':seen?'посещён':'не исследован')+(hints.length?'<span class="npc-hint">'+hints.join(' · ')+'</span>':'')+'</div>';
+ }).join('');}
  function computeNearest(){
-  let best=2.45,selected='';for(const q of Object.values(SPOTS)){if(!visibleSpot(s,q.id))continue;const d=Math.hypot(p.x-q.x,p.z-q.z);if(d<best&&interaction(s,q.id,s.time)){best=d;selected=q.id;}}
+  let best=2.45,selected='';for(const q of Object.values(SPOTS)){if(!visibleSpot(s,q.id))continue;const at=world.spotPosition(q.id,s),d=Math.hypot(p.x-at.x,p.z-at.z);if(d<best&&interaction(s,q.id,s.time)&&world.canTalk(q.id,s,p)){best=d;selected=q.id;}}
   nearest=selected;return selected;
  }
  function hud(){
@@ -142,7 +145,7 @@ export function boot(){
    if(s.time-lastSave>3)persist();if(s.time-lastHud>.12)hud();
   }
   // Frozen panels retain the current camera view, but the menu world animates.
-  if(mode==='play'||mode==='intro'||ts-lastDraw>200){const q=mode==='intro'?{...START,yaw:Math.sin(visualTime*.13)*.11,pitch:-.025,bob:0}:p;world.draw(q,s,mode==='intro'?visualTime:s.time);lastDraw=ts;}
+  if(mode==='play'||mode==='intro'||ts-lastDraw>200){const q=mode==='intro'?{...START,yaw:Math.sin(visualTime*.13)*.11,pitch:-.025,bob:0}:p;world.draw(q,s,mode==='intro'?visualTime:s.time,{walking:mode==='play',dialogId:mode==='dialog'?dialogId:''});lastDraw=ts;}
   requestAnimationFrame(loop);
  }
  function closeOverlay(){if(mode==='dialog'){dialogId='';dialogSpec=null;panel('play');hud();}else if(['map','journal','pause'].includes(mode)){panel('play');hud();}else if(mode==='confirm'){panel(confirmFrom);}}

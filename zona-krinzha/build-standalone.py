@@ -13,7 +13,7 @@ ROOT=Path(__file__).resolve().parent
 MODULES=[
     ('three','vendor/three.module.js'), ('controls','controls.mjs'),
     ('persistence','persistence.mjs'), ('layout','layout.mjs'),
-    ('story','story.mjs'), ('npc_art','npc-art.mjs'),
+    ('story','story.mjs'), ('patrol','patrol.mjs'), ('npc_art','npc-art.mjs'),
     ('district_west','district-west.mjs'), ('district_north','district-north.mjs'),
     ('world','world.mjs'), ('game','game.mjs'),
 ]
