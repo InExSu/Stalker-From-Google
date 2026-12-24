@@ -1,0 +1,16 @@
+export const spots={chair:[0,28],courier:[3,22],nut:[0,16],dog1:[-3,7],dog2:[3,1],dog3:[-3,-6],case:[0,-15],bike:[-4,-23],pizza:[0,-23],road:[4,-23]};
+export const spawns=[[0,29],[0,9],[0,-13]];
+export const endings={
+ bike:{title:'Чоппер Зеда',stamp:'ДОРОГА / НА ЗАКАТ',text:'Мотоцикл оживает. Бывший сторож устраивается в коляске, а промёрзший асфальт исчезает под колёсами.',after:'Впереди ещё много пустых дорог.'},
+ pizza:{title:'Роял с сыром',stamp:'РАДУГА / ПЕРЕДЫШКА',text:'Ты остаёшься за столом. На троих одна пицца, остывшая до температуры подвала. Сегодня этого достаточно.',after:'Зед молчит. Никому не хочется спорить.'},
+ road:{title:'Средневековье',stamp:'ЗОНА / ПЕШКОМ',text:'Ты забираешь гайку и закрытый кейс. Мотоцикл остаётся у универмага. Дорога растворяется в сером тумане.',after:'Путь важнее скорости.'}
+};
+export const fresh=()=>({chapter:0,calm:0,delivery:false,nut:false,robots:0,case:false,end:''});
+export function checkpoint(s){return {v:1,chapter:s.chapter,calm:s.calm,delivery:s.delivery,nut:s.nut,robots:s.robots,case:s.case};}
+export function restore(p){if(!p||p.v!==1||!Number.isInteger(p.chapter)||p.chapter<0||p.chapter>2||!Number.isInteger(p.calm)||p.calm<0||p.calm>3||!Number.isInteger(p.robots)||p.robots<0||p.robots>3)return null;if(p.chapter>0&&(!p.delivery||!p.nut||p.calm!==3)||p.chapter===2&&p.robots!==3)return null;return {...fresh(),...checkpoint(p)};}
+export function phase(t){return ((t%4)+4)%4/4;}
+export function stable(t){let x=phase(t);return x>=.27&&x<=.73;}
+export function options(s){if(s.chapter===0)return s.calm<3?{chair:'Собрать мысли ('+s.calm+'/3)'}:!s.delivery?{courier:'Принять доставку'}:!s.nut?{nut:'Взять Хитрую гайку'}:{};if(s.chapter===1){const id='dog'+(s.robots+1);return s.robots<3?{[id]:'Услышать отклик сторожа '+(s.robots+1)}:{};}return !s.case?{case:'Открыть золотой кейс'}:{bike:'Уехать на мотоцикле',pizza:'Остаться за столом',road:'Уйти пешком'};}
+export function objective(s){const o=options(s),id=Object.keys(o)[0];if(id)return [id==='chair'?'Трижды поймай зелёную фазу сигнала.':id.startsWith('dog')?'Согласуй вымышленный сигнал у каждого сторожа.':id==='case'?'Открой загадочный чемодан.':s.case?'Три выхода: мотоцикл слева, стол впереди, дорога справа.':o[id],id];return [s.chapter===0?'Пройди к красной раме подвала.':'Пройди к выходу из склада.',[0,s.chapter===0?11:-12]];}
+export function act(s,id,t){if(!Object.hasOwn(options(s),id))return null;if(id==='chair'||id.startsWith('dog')){if(!stable(t))return ['ДЕТЕКТОР','Фаза не совпала. Дождись зелёной полосы.'];if(id==='chair'){s.calm++;return ['ЗЕД',s.calm===3?'Кто-то пришёл. Разговор прерван.':'Сигнал согласован. Ещё немного.'];}s.robots++;return ['СТОРОЖ','Артефакт услышан. Режим наблюдения.'];}if(id==='courier'){s.delivery=true;return ['КУРЬЕР','Заказ не оплачен. Пицца остывает!'];}if(id==='nut'){s.nut=true;return ['БЛОКНОТ','Хитрая гайка — ключ к вымышленным сигналам сторожей.'];}if(id==='case'){s.case=true;return ['НАЁМНИК','Кейс твой. А дальше решай сам.'];}s.end=id;return null;}
+export function cross(s,from,to){if(from>=12.5&&to<12.5&&s.chapter===0){if(!s.nut)return false;s.chapter=1;}if(from>=-10.5&&to<-10.5&&s.chapter===1){if(s.robots!==3)return false;s.chapter=2;}return true;}
