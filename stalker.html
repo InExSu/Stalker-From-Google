@@ -236,12 +236,13 @@ body:has(#mobile-controls[style*="display: block"]) #hud .panel{font-size:10px;p
   <h1>Сталкер</h1>
   <p>Три дня назад вышка снова вышла в эфир. Дежурный читает по рации имена погибших. Сегодня он назвал твоё.<br><br>Поговори с проводником у костра. Найди вход в Х‑9 под сигнальной вышкой.</p>
   <div>
-    <button id="start-btn" disabled class="menu-btn">НАЧАТЬ ВЫЛАЗКУ</button>
-    <button id="continue-btn" class="menu-btn" style="display:none">ПРОДОЛЖИТЬ С Х-9</button>
+    <button id="start-btn" disabled class="menu-btn">НАЧАТЬ · ПЕРИМЕТР-9</button>
+    <button id="continue-btn" class="menu-btn" style="display:none">ПРОДОЛЖИТЬ · Х-9</button><small id="x9-locked" style="display:block;color:#a9b39a;margin:5px 0">Х-9 откроется после Периметра‑9</small>
     <button id="resume-btn" class="menu-btn" style="display:none">ВЕРНУТЬСЯ В ИГРУ</button>
   </div>
-  <div class="settings-row" aria-label="Дополнительная вылазка">
+  <div class="settings-row" aria-label="Выбор дополнительных уровней">
     <a class="menu-btn sector-link" href="./Level%20-%20Blow%20it%20all%20to%20hell!/index.html">ИНСТИТУТ ПРИ ПОСЕЩЕНИИ: МУРАВЕЙНИК →</a>
+    <a class="menu-btn sector-link" href="./Level%20-%20Blunt%20Bolt/index.html">ХИТРАЯ ГАЙКА ТУПОГО БОЛТА →</a>
   </div>
   <div class="settings-row">
     <button class="menu-btn" id="toggle-gfx-btn">ГРАФИКА</button>
@@ -1737,6 +1738,7 @@ function v_checkpoint_Update() {
 const saved = o_checkpoint_Get();
 const b_Valid = saved.stage === 2 && Number.isFinite(saved.hp) && saved.hp > 0 && saved.hp <= 100;
 document.getElementById('continue-btn').style.display = b_Valid ? 'inline-block' : 'none';
+const lockNote=document.getElementById('x9-locked');if(lockNote)lockNote.style.display = b_Valid ? 'none' : 'block';
 }
 v_checkpoint_Update();
 document.getElementById('continue-btn').addEventListener('click', () => {
@@ -1796,7 +1798,7 @@ document.addEventListener('contextmenu', e => e.preventDefault());
 function finishGame(htmlText) {
 v_storage_Set('x9_save', '');
 document.getElementById('term-desc').innerHTML = htmlText;
-document.getElementById('term-buttons').innerHTML = `<a class="menu-btn sector-link" href="./Level%20-%20Blow%20it%20all%20to%20hell!/index.html">ДАЛЬШЕ: СЕКТОР «МУРАВЕЙНИК» →</a><button class="menu-btn" onclick="location.reload()">НАЧАТЬ ЗАНОВО</button>`;
+document.getElementById('term-buttons').innerHTML = `<a class="menu-btn sector-link" href="./Level%20-%20Blow%20it%20all%20to%20hell!/index.html">ДАЛЬШЕ: СЕКТОР «МУРАВЕЙНИК» →</a><a class="menu-btn sector-link" href="./Level%20-%20Blunt%20Bolt/index.html">ХИТРАЯ ГАЙКА ТУПОГО БОЛТА →</a><button class="menu-btn" onclick="location.reload()">НАЧАТЬ ЗАНОВО</button>`;
 }
 document.getElementById('btn-destroy').addEventListener('click', () => {
 playAnomalyZap();
