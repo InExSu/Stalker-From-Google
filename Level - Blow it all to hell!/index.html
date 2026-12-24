@@ -12,7 +12,7 @@
   <small>ПЕРИМЕТР–9 &nbsp; / &nbsp; ДРУГАЯ ВЫЛАЗКА</small><span class="code">ИНСТИТУТ ПРИ ПОСЕЩЕНИИ &nbsp; · &nbsp; ДЕЛО 04-Б</span>
   <h1>МУРАВЕЙНИК</h1><p class="lead">Белый механический пёс везёт в цех пустую клетку. В накладной написано: «Вес неизвестен. Кормить дважды в день».</p>
   <p>Пройди с Кандидатом через свалку и конвейер. В серверной тебя ждёт Оператор-7. Он три года не может закрыть одну ведомость.</p>
-  <div class="actions"><button id="start" disabled>Начать вылазку</button><button id="continue" hidden>Продолжить</button><a href="../index.html">К Периметру‑9</a></div>
+  <div class="actions"><button id="start" disabled>Начать вылазку</button><button id="continue" hidden>Продолжить</button><a href="../index-muraveynik.html">К Периметру‑9</a></div>
   <p class="small" id="load" role="status">Загружаем 3D-сцену…</p><p class="small">WASD / ↑↓: ходьба · мышь с зажатой кнопкой или ←→: обзор · E: действие · G: гайка · Esc: пауза. На телефоне: стрелки и поворот пальцем.</p>
 </main>
 <section id="hud" hidden>
@@ -22,8 +22,8 @@
   <button id="use" hidden>Действие [E]</button><div id="aim" aria-hidden="true">·</div>
   <div id="pad" aria-label="Ходьба"><button data-walk="forward" aria-label="Вперёд">▲</button><button data-walk="left" aria-label="Влево">◀</button><button data-walk="back" aria-label="Назад">▼</button><button data-walk="right" aria-label="Вправо">▶</button></div>
 </section>
-<section id="rest" class="sheet" hidden><small>ПОЛЕВОЙ БЛОКНОТ</small><h2>Привал</h2><p>Мир ждёт. Войдя в следующий сектор, ты оставляешь запись в блокноте.</p><div class="actions"><button id="resume">Вернуться</button><a href="../index.html">К Периметру‑9</a></div></section>
-<section id="epilogue" class="sheet" hidden><small id="stamp"></small><h2 id="end-title"></h2><p class="lead" id="end-text"></p><p id="after"></p><div class="actions"><button id="again">Пройти по-другому</button><a href="../index.html">К Периметру‑9</a></div><p class="small" id="collection"></p></section>
+<section id="rest" class="sheet" hidden><small>ПОЛЕВОЙ БЛОКНОТ</small><h2>Привал</h2><p>Мир ждёт. Войдя в следующий сектор, ты оставляешь запись в блокноте.</p><div class="actions"><button id="resume">Вернуться</button><a href="../index-muraveynik.html">К Периметру‑9</a></div></section>
+<section id="epilogue" class="sheet" hidden><small id="stamp"></small><h2 id="end-title"></h2><p class="lead" id="end-text"></p><p id="after"></p><div class="actions"><button id="again">Пройти по-другому</button><a href="../index-muraveynik.html">К Периметру‑9</a></div><p class="small" id="collection"></p></section>
 <script type="module">
 const status = document.getElementById('load');
 try { const { boot } = await import('./sector.mjs'); boot(); }
