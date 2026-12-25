@@ -13,10 +13,11 @@
   <div class="eyebrow"><span class="status-dot"></span> САМОСТОЯТЕЛЬНАЯ ЭКСПЕДИЦИЯ / СЕКТОР 09</div>
   <div class="title-mark">ЗОНА<br><span>КРИНЖА</span></div>
   <p class="tagline">Семь районов. Одна дорога.<br>И ни одного правильного отчёта.</p>
-  <p class="intro-desc">Кураторы пытаются превратить мир в таблицу. Пройди сквозь заброшенные дворы, поговори с обитателями, найди независимые свидетельства и сам реши, какой останется Зона. Не все дороги ведут к цели.</p>
-  <div class="intro-actions"><button id="start" class="primary" disabled>Начать вылазку <span>↗</span></button><button id="continue" hidden>Продолжить путь</button></div>
-  <div class="intro-meta"><span>WASD · мышь · E</span><span id="quality-hint">Графика: кино</span><button id="intro-quality" class="quiet" type="button">Сменить качество</button></div>
-  <div id="loading" role="status">Разворачиваем единую карту…</div>
+  <p class="intro-desc">У ворот промелькнул сигнал: целая смена исчезла из отчётов. Иди через лесные просеки, заброшенные станции и заросшие цеха. Найди людей, свидетельства и свою дорогу. Зона запоминает решения.</p>
+  <div class="intro-actions"><button id="start" class="primary" disabled>Подготовка вылазки<span>…</span></button><button id="continue" hidden>Продолжить путь</button></div>
+  <div class="intro-meta"><span>WASD · мышь · E</span><span id="quality-hint">Графика: кино</span><button id="intro-quality" class="quiet" type="button" disabled>Сменить качество</button></div>
+  <div id="loading" role="status">В ожидании запуска 3D-движка…</div>
+  <p id="launch-help" style="color:#d5c7a6;font-size:.81rem;line-height:1.4;margin:.65rem 0 0">Если меню не оживает во встроенном просмотре, скачай HTML и открой файл в обычной вкладке Safari или Chrome. Для игры нужны JavaScript и WebGL 2.</p>
  </div><div class="intro-sidebar"><b>НЕ ПОДТВЕРЖДЕНО</b><span>Независимые голоса исчезают.</span><span>Координаты открыты. Решения — твои.</span><div class="grid-art" aria-hidden="true"></div><small>ПЕРИМЕТР‑9 / Х‑9 / 5 ПРИЛЕГАЮЩИХ РАЙОНОВ</small></div>
 </section>
 <section id="hud" hidden aria-label="Полевой дисплей">
@@ -28,15 +29,52 @@
  <div class="crosshair" aria-hidden="true"></div>
  <button id="use" hidden class="use-btn">Взаимодействовать <kbd>E</kbd></button>
  <div class="status"><div><span>ЗАРЯД <b id="charge">100%</b></span><i><em id="charge-bar"></em></i></div><div><span>СИЛЫ <b id="energy">100%</b></span><i><em id="energy-bar"></em></i></div><button id="mode" hidden>ЗАЩИТА · G</button></div>
- <div class="controls-hint">Движение WASD / ↑↓ · Обзор мышью / ←→ · Shift бег · E действие · M карта</div>
+ <div class="controls-hint">WASD / ↑↓ · Мышь / ←→ · Shift бег · E действие · M карта <span id="mouse-mode">· Щёлкни по сцене для обзора</span></div>
  <div id="pad" hidden><div class="dpad"><button data-walk="forward" aria-label="Вперёд">▲</button><div><button data-walk="left" aria-label="Влево">◀</button><button data-walk="back" aria-label="Назад">▼</button><button data-walk="right" aria-label="Вправо">▶</button></div></div><button id="run-touch" aria-label="Бег">БЕГ</button></div>
 </section>
 <section id="dialog" class="overlay modal" hidden role="dialog" aria-modal="true" aria-labelledby="dialog-name"><div class="panel dialog-panel"><div class="eyebrow">РАЗГОВОР / ТВОЁ РЕШЕНИЕ</div><h2 id="dialog-name"></h2><p id="dialog-text"></p><div id="choices" class="choices"></div><button id="dialog-close" class="quiet">Отойти · Esc</button></div></section>
-<section id="map-panel" class="overlay modal" hidden role="dialog" aria-modal="true"><div class="panel map-panel"><div class="panel-head"><div><small>ПОЛЕВАЯ КАРТА</small><h2>Семь районов</h2></div><button id="map-close">Закрыть · M</button></div><p>Карта показывает расположение районов, не безопасный маршрут. Все дороги проходятся пешком.</p><canvas id="big-map" width="620" height="548" aria-label="Карта Зоны"></canvas><div id="map-list" class="map-list"></div></div></section>
+<section id="map-panel" class="overlay modal" hidden role="dialog" aria-modal="true"><div class="panel map-panel"><div class="panel-head"><div><small>ПОЛЕВАЯ КАРТА</small><h2>Семь районов</h2></div><button id="map-close">Закрыть · M</button></div><p>Карта показывает районы, не безопасный маршрут. Люди гуляют и отдыхают: в посещённых районах указан лишь примерный сектор, где искать собеседника.</p><canvas id="big-map" width="620" height="548" aria-label="Карта Зоны"></canvas><div id="map-list" class="map-list"></div></div></section>
 <section id="journal" class="overlay modal" hidden role="dialog" aria-modal="true"><div class="panel journal-panel"><div class="panel-head"><div><small>ЛИЧНЫЕ ЗАПИСИ</small><h2>Полевой блокнот</h2></div><button id="journal-close">Закрыть · Tab</button></div><div class="journal-stats" id="journal-stats"></div><div id="journal-content"></div></div></section>
-<section id="rest" class="overlay modal" hidden role="dialog" aria-modal="true"><div class="panel"><div class="eyebrow">ВЫЛАЗКА ПРИОСТАНОВЛЕНА</div><h2>Привал</h2><p>Положение, находки и решения записаны. Ты можешь вернуться к той же точке.</p><div class="settings"><button id="quality-btn">Качество: кино</button><button id="touch-btn">Сенсорные кнопки</button><button id="lock-btn">Захват мыши</button></div><div class="actions"><button id="resume" class="primary">Вернуться в Зону</button><button id="exit-menu">В главное меню</button></div></div></section>
-<section id="confirm" class="overlay modal" hidden role="dialog" aria-modal="true"><div class="panel"><h2>Начать новую вылазку?</h2><p>Только сохранение «Зоны кринжа» будет заменено. Старый Ждалкер и его записи не изменятся.</p><div class="actions"><button id="new-cancel">Отмена</button><button id="new-confirm" class="primary">Да, новая вылазка</button></div></div></section>
+<section id="rest" class="overlay modal" hidden role="dialog" aria-modal="true"><div class="panel"><div class="eyebrow">ВЫЛАЗКА ПРИОСТАНОВЛЕНА</div><h2>Привал</h2><p id="pause-copy">Положение, находки и решения записаны. Ты можешь вернуться к той же точке.</p><div class="settings"><button id="quality-btn">Качество: кино</button><button id="touch-btn">Сенсорные кнопки</button><button id="lock-btn">Захват мыши</button></div><div class="actions"><button id="resume" class="primary">Вернуться в Зону</button><button id="exit-menu">В главное меню</button></div></div></section>
+<section id="confirm" class="overlay modal" hidden role="dialog" aria-modal="true"><div class="panel"><h2>Начать новую вылазку?</h2><p>Будет заменено только сохранение этой версии «Зоны кринжа». Старые версии, «Ждалкер» и их записи не изменятся.</p><div class="actions"><button id="new-cancel">Отмена</button><button id="new-confirm" class="primary">Да, новая вылазка</button></div></div></section>
 <section id="epilogue" class="overlay modal" hidden role="dialog" aria-modal="true"><div class="panel ending-panel"><div class="eyebrow" id="stamp"></div><h2 id="end-title"></h2><p id="end-text"></p><p id="after"></p><div id="end-stats" class="journal-stats"></div><div class="actions"><button id="explore" class="primary">Остаться в Зоне</button><button id="again">Пройти по-другому</button></div></div></section>
-<section id="error" class="overlay modal" hidden><div class="panel"><h2>3D-мир не запустился</h2><p id="error-text">Нужен современный браузер с WebGL 2.</p><button onclick="location.reload()">Попробовать ещё раз</button></div></section>
-<script type="module">import('./game.mjs').then(m=>m.boot()).catch(e=>{console.error(e);document.getElementById('intro').hidden=true;document.getElementById('error').hidden=false;document.getElementById('error-text').textContent='Не удалось инициализировать WebGL 2 или загрузить модуль. Попробуй обновить страницу или открыть её в современном браузере.'});</script>
+<div id="save-warning" role="status" hidden></div>
+<section id="error" class="overlay modal" hidden><div class="panel"><h2>3D-мир не запустился</h2><p id="error-text" role="alert">Нужен современный браузер с WebGL 2.</p><p>Если игра открыта во встроенном просмотре, скачай автономный HTML и открой в обычной вкладке Safari или Chrome. Сохранения от попытки запуска не удаляются.</p><button id="retry-launch" type="button">Попробовать ещё раз</button></div></section>
+<script>
+// This small classic script runs even when module imports are unsupported or blocked.
+// Static launch-help above remains visible when the viewer disables all JavaScript.
+(function(){
+  var start=document.getElementById('start'), loading=document.getElementById('loading'), state='waiting', timer;
+  function failed(reason,error){
+    if(state==='ready'||state==='failed')return;
+    state='failed';clearTimeout(timer);
+    start.disabled=true;document.getElementById('continue').hidden=true;
+    document.getElementById('intro').hidden=true;
+    document.getElementById('error-text').textContent=reason;
+    document.getElementById('error').hidden=false;
+    if(error)console.error('Zona launch:',error);
+  }
+  window.zonaLaunch={
+    unavailable:function(error){failed('Не удалось загрузить игровой код. Проверь, разрешено ли выполнение JavaScript в браузере.',error);},
+    run:function(boot){
+      if(state!=='waiting')return;
+      state='initializing';clearTimeout(timer);
+      loading.textContent='Создаём объёмный мир, материалы и свет. Это может занять несколько секунд…';
+      // Yield before the expensive renderer/world construction, including in an iframe.
+      setTimeout(function(){
+        try{
+          boot();
+          if(start.disabled)throw new Error('Start is not ready after initialization');
+          state='ready';document.getElementById('launch-help').hidden=true;
+        }catch(error){failed('Не удалось создать 3D-мир. Проверь поддержку WebGL 2 и аппаратное ускорение браузера.',error);}
+      },0);
+    }
+  };
+  document.getElementById('retry-launch').onclick=function(){location.reload();};
+  loading.textContent='Загружаем игровой код…';
+  // An unsupported module script may never run; it must not leave the menu apparently frozen.
+  timer=setTimeout(function(){failed('Игровой код не запустился. Встроенный просмотр может не поддерживать запуск модулей JavaScript.');},30000);
+})();
+</script>
+<script type="module">import('./game.mjs').then(m=>window.zonaLaunch.run(m.boot)).catch(e=>window.zonaLaunch.unavailable(e));</script>
 </body></html>
